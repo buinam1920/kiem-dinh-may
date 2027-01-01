@@ -66,11 +66,11 @@ namespace KiemDinh
             if (p != null)
                 try
                 {
-                    smi = new Process { StartInfo = new ProcessStartInfo(p, "--query-gpu=name,temperature.gpu,power.draw --format=csv,noheader,nounits -l 1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true } };
-                    string want = a.Name.Replace("NVIDIA ", "");
+                    smi = new Process { StartInfo = new ProcessStartInfo(p, "--query-gpu=name,temperature.gpu,power.draw,pci.bus_id --format=csv,noheader,nounits -l 1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true } };
+                    string want = a.Name.Replace("NVIDIA ", ""); var at = a.Slot.Split('.'); string bus = at.Length < 3 ? "" : int.Parse(at[0]).ToString("X2") + ":" + int.Parse(at[1]).ToString("X2") + "." + at[2];      // hai card trùng tên chỉ khác khe PCI
                     smi.OutputDataReceived += (s, e) =>
                     {
-                        if (e.Data == null) return; var c = e.Data.Split(','); if (c.Length < 3 || !onlyNv && c[0].Replace("NVIDIA ", "").Trim() != want) return;
+                        if (e.Data == null) return; var c = e.Data.Split(','); if (c.Length < 4 || !onlyNv && (bus != "" ? !c[3].Trim().ToUpperInvariant().EndsWith(":" + bus) : c[0].Replace("NVIDIA ", "").Trim() != want)) return;
                         double t, w;
                         if (double.TryParse(c[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out t)) { Temp = t; MaxTemp = Math.Max(MaxTemp, t); }
                         if (double.TryParse(c[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out w)) { Watt = w; MaxWatt = Math.Max(MaxWatt, w); }
@@ -436,6 +436,7 @@ namespace KiemDinh
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
                 // card tích hợp nằm chung chip với CPU, chạy 90-95°C khi tải nặng vẫn là bình thường
+                else if (cpu != null && !cpu.Full && o != null && o.Status == Lv.Pass) { o.Status = Lv.None; o.Detail = Stress.CpuLoad.Busy; }
                 if (hot >= (g.IsDiscrete ? 87 : 97)) all.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(hot) + "°C", g.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
                 if (o == null)      // bấm Dừng không được xóa lỗi đã thấy
                 {

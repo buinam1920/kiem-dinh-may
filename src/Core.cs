@@ -45,8 +45,9 @@ namespace KiemDinh
         }
         public void AddAged(List<Finding> old)
         {
-            Func<string, string> key = z => System.Text.RegularExpressions.Regex.Replace(z.Replace(" (lần chạy trước)", ""), @"\d+([.,]\d+)?", "#");
-            foreach (var f in old) if (!Extra.Any(e => key(e.Title) == key(f.Title)) && !(Status == Lv.Warn && key(f.Title) == key(Name + ": có vấn đề nhẹ"))) Extra.Add(f);
+            // bỏ số đo khi so, trừ ổ cứng: số ở đó là tên ổ
+            Func<string, string> num = z => System.Text.RegularExpressions.Regex.Replace(z, @"\d+([.,]\d+)?", "#"); Func<Finding, string> key = z => { string t = z.Title.Replace(" (lần chạy trước)", ""); return z.Cat == "Ổ cứng" ? t : num(t); };
+            foreach (var f in old) if (!Extra.Any(e => key(e) == key(f)) && !(Status == Lv.Warn && key(f) == num(Name + ": có vấn đề nhẹ"))) Extra.Add(f);
         }
     }
 

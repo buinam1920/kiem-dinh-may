@@ -189,7 +189,8 @@ namespace KiemDinh
                     bool good = c.Key == "smart" && c.Choice == "Mọi ổ đều Good" && !newDisk; if (good) n.Extra.RemoveAll(z => z.Title.StartsWith("Không rõ"));      // người dùng đã xem từng ổ
                     // cảnh báo ở lần trước cũng chỉ được thêm; riêng "không rõ" không phải bằng chứng xấu nên bỏ khi lần này đã đọc được
                     var was = c.Extra.Where(z => z.Level == Lv.Warn).ToList(); if (c.Status == Lv.Warn && c.Head != "") was.Add(new Finding(Lv.Warn, c.Name, c.Head, c.Detail));
-                    bool fresh = c.Key == "battery" && c.Status == Lv.NA ? !s.Desk : n.Done && !(good && n.Head.StartsWith("Không rõ")) || !c.Done || c.Key == "smart" && newDisk;
+                    bool part = c.Key == "battery" && c.Choice == "" && n.Head.StartsWith("Chưa đọc được hết");      // lần này thấy thêm viên pin chưa đọc được: số liệu cũ không còn đủ
+                    bool fresh = c.Key == "battery" && c.Status == Lv.NA ? !s.Desk : part || n.Done && !(good && n.Head.StartsWith("Không rõ")) || !c.Done || c.Key == "smart" && newDisk;
                     foreach (var z in was) if (!(n.Done && (z.Title.StartsWith("Không rõ") || z.Title.StartsWith("Chưa xác minh"))) && !(!fresh && z.Title == c.Head) && num(z.Title) != num(n.Head) && !n.Extra.Any(y => num(y.Title) == num(z.Title))) n.Extra.Add(z);
                     if (fresh)
                     { if (c.Past != "") n.Past = c.Past; else if (c.Shown == Lv.Fail && n.Status != Lv.Fail) n.Past = c.Head + ". " + c.Detail; continue; }

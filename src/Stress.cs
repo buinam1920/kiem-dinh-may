@@ -44,11 +44,12 @@ namespace KiemDinh
 
         public class CpuLoad
         {
-            public long Errors, Work; volatile bool stop; readonly List<Thread> th = new List<Thread>();
+            public long Errors, Work; int[] done = new int[0]; volatile bool stop; readonly List<Thread> th = new List<Thread>();
             public void Start(string inject)
             {
                 var re = new ulong[3, 8];
                 for (int k = 0; k < 3; k++) for (int s = 0; s < 8; s++) re[k, s] = Kernel(k, (ulong)s + 1);
+                done = new int[Environment.ProcessorCount];
                 for (int t = 0; t < Environment.ProcessorCount; t++)
                 {
                     int id = t;
@@ -60,12 +61,15 @@ namespace KiemDinh
                             int k = i % 3, s = (i / 3) % 8; ulong v = Kernel(k, (ulong)s + 1);
                             if (inject == "cpu" && id == 0 && i > 50) v ^= 1;
                             if (v != re[k, s]) Interlocked.Increment(ref Errors);
-                            Interlocked.Increment(ref Work); i++;
+                            Interlocked.Increment(ref Work); i++; done[id]++;
                         }
                     }) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
                     try { w.Start(); } catch { Stop(); throw; } th.Add(w);
                 }
             }
+            // luồng chạy ưu tiên thấp: máy quá bận thì có nhân gần như chưa tính gì, không được coi là đạt. 72 = làm đủ 24 phép ba lần
+            public bool Full { get { return done.All(n => n >= 72); } }
+            public const string Busy = "Máy đang bận việc khác nên CPU chưa được kiểm đủ. Đóng bớt chương trình rồi chạy lại.";
             public void Stop() { stop = true; foreach (var t in th) t.Join(); }
         }
 
@@ -126,6 +130,7 @@ namespace KiemDinh
             finally { c.Stop(); if (clk != null) clk.Dispose(); }
             if (c.Errors > 0) return new Outcome(Lv.Fail, "CPU tính sai " + c.Errors + " lần. CPU, RAM hoặc main không ổn định.");
             if (x.Cancel) return null;
+            if (!c.Full) return new Outcome(Lv.None, CpuLoad.Busy);
             int drop = r.DropPct();
             var o = new Outcome(Lv.Pass, "Chạy " + Span(sec) + ", 0 lỗi tính toán" + SpeedText(drop)); clk.AddTo(o);
             if (drop >= 50) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU tụt " + drop + "% tốc độ khi nóng", "Tản nhiệt kém. Cần vệ sinh, thay keo tản nhiệt."));
@@ -223,7 +228,12 @@ namespace KiemDinh
                     if (x.Cancel && since > 2) break; if (since > 30) { r.Cancel = true; hung = true; break; }
                 }
                 if (hung) { txt.Add(d.Model + ": treo hơn 30 giây khi đọc, ổ hỏng."); worst = Lv.Fail; continue; }
-                if (x.Cancel) { if (r.Err > 0) { txt.Add(d.Model + ": " + r.Err + " lỗi đọc trước khi bấm Dừng."); worst = Lv.Fail; } break; }
+                if (x.Cancel)
+                {
+                    if (r.Err > 0) { txt.Add(d.Model + ": " + r.Err + " lỗi đọc trước khi bấm Dừng."); worst = Lv.Fail; }
+                    else if (r.Slow > 2 || since > 10) slow.Add(new Finding(Lv.Warn, "Ổ cứng", "Ổ đọc chậm bất thường: " + d.Model, since > 10 ? "Một lệnh đọc treo hơn 10 giây trước khi bấm Dừng." : r.Slow + " chỗ đọc rất chậm trước khi bấm Dừng."));
+                    break;
+                }
                 if (r.Err == 0 && (r.Denied || r.Bytes == 0)) { txt.Add(d.Model + ": Windows không cho đọc trực tiếp."); skipped = true; continue; }
                 double mbs = r.Busy > 0 ? r.Counted / r.Busy / 1e6 : 0, min = d.Bus == 8 ? 0 : d.Bus == 17 ? 300 : d.Media == 4 ? 100 : d.Media == 3 ? 25 : 0;
                 txt.Add(d.Model + ": đọc " + Math.Round(r.Bytes / 1e9, 1) + " GB, khoảng " + Math.Round(mbs) + " MB/s" + (mbs < min ? " (chậm bất thường)" : "") + ", " + r.Err + " lỗi" + (r.Slow > 0 ? ", " + r.Slow + " chỗ đọc rất chậm" : "") + ".");

@@ -330,14 +330,14 @@ namespace KiemDinh
         }
         public static void BatteryXml(Session s, XDocument doc)
         {
-            var c = s.C("battery"); Lv worst = Lv.Pass; var txt = new List<string>(); double low = 100; int read = 0;
+            var c = s.C("battery"); Lv worst = Lv.Pass; var txt = new List<string>(); double low = 100; int read = 0, dead = 0;
             var bats = doc.Descendants().Where(e => e.Name.LocalName == "Battery" && e.Parent != null && e.Parent.Name.LocalName == "Batteries").ToList();
             if (bats.Count == 0) throw new Exception("no battery");
             foreach (var b in bats)
             {
                 Func<string, double> n = k => { var e = b.Elements().FirstOrDefault(z => z.Name.LocalName == k); double r; return e != null && double.TryParse(e.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out r) ? r : 0; };
                 double des = n("DesignCapacity"), full = n("FullChargeCapacity"), cyc = n("CycleCount");
-                if (des <= 0 || full <= 0) continue; read++;
+                if (des <= 0 || full <= 0) { if (des > 0) dead++; continue; } read++;
                 double pct = Math.Min(100, Math.Round(full / des * 100)); low = Math.Min(low, pct); if (pct < 78) worst = Lv.Warn;
                 txt.Add("Còn giữ được " + Math.Round(full / 1000) + " / " + Math.Round(des / 1000) + " Wh" + (cyc > 0 ? ", " + cyc + " lần sạc." : ".") + (full >= des && cyc == 0 ? " Số liệu như pin mới tinh, có thể pin không tự báo đúng." : "")); if (full >= des && cyc == 0) c.Hint = "Rút sạc dùng thử 5 phút cho chắc.";
             }
@@ -347,8 +347,11 @@ namespace KiemDinh
             c.Detail = string.Join(" ", txt.ToArray()) + (low < 60 ? " Nên tính tiền thay pin khi trả giá." : "");
             if (read == bats.Count) return;
             // laptop hai pin: giữ số đã đo được, viên kia phải dùng thử mới biết
-            c.Detail += " Mới đọc được " + read + "/" + bats.Count + " viên pin, viên còn lại Windows không báo dung lượng."; c.Hint = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không.";
+            c.Detail += " Mới đọc được " + read + "/" + bats.Count + " viên pin."; c.Hint = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không.";
             if (worst == Lv.Pass) { c.Status = Lv.None; c.Head = "Chưa đọc được hết các viên pin"; }
+            // nằm trong Extra để người dùng chấm "Pin ổn" thì kết luận vẫn nhắc: viên tốt có thể gánh thay viên hỏng
+            if (dead > 0) c.Extra.Add(new Finding(Lv.Warn, "Pin", "Một viên pin có thể đã chết", "Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá."));
+            else c.Extra.Add(new Finding(Lv.Info, "Pin", "Còn " + (bats.Count - read) + " viên pin chưa đọc được", "Windows không báo dung lượng. Pin còn lại vẫn chạy được nên dùng thử vài phút chưa chắc thấy lỗi.") { Limit = true });
         }
 
         // ---------------- Card đồ họa bị tắt, gỡ driver hoặc giấu ----------------
