@@ -158,13 +158,14 @@ namespace KiemDinh
             // Quét lại chỉ được thêm, không được xóa hay hạ mức điều đã thấy. Ngoại lệ: máy công ty đã gỡ (lần này hỏi được thật),
             // và card lỗi 43 mà chính nó đã chạy lại (có khi chỉ do driver; các bài test card sẽ quyết định)
             if (s.Serial == "") s.Serial = old.Serial; if (s.Carry.Count == 0) s.Carry.AddRange(old.Carry);
-            if (!s.IsLaptop && !s.IsDesktop) { s.IsLaptop = old.IsLaptop; s.IsDesktop = old.IsDesktop; }
-            Func<string, string> key = z => System.Text.RegularExpressions.Regex.Replace(z, @"\d+([.,]\d+)?", "#");
+            if (!s.KindSure) { s.IsLaptop = old.IsLaptop; s.IsDesktop = old.IsDesktop; s.KindSure = old.KindSure; }
+            Func<string, string> num = z => System.Text.RegularExpressions.Regex.Replace(z, @"\d+([.,]\d+)?", "#"); Func<Finding, string> key = z => z.Cat == "Lịch sử lỗi" ? num(z.Title) : z.Title;
             foreach (var o in old.ScanFindings.Where(z => z.Keep || z.Level == Lv.Fail || z.Level == Lv.Warn && (z.Own && !s.OwnOk || z.Cat == "Lịch sử lỗi" || z.Cat == "Ổ cứng")))
             {
                 var q = o; if (q.Dev != "" && s.Gpus.Any(g => g.Dev == q.Dev)) q = new Finding(Lv.Warn, q.Cat, q.Title.Replace("Card đồ họa báo", "Card từng báo"), "Lần quét sau chính card này đã hoạt động lại. Nên chạy tải mức Kỹ.") { Keep = true };
-                int at = s.ScanFindings.FindIndex(z => key(z.Title) == key(q.Title)); if (at < 0) s.ScanFindings.Add(q); else if (s.ScanFindings[at].Level < q.Level) s.ScanFindings[at] = q;
+                int at = s.ScanFindings.FindIndex(z => key(z) == key(q)); if (at < 0) s.ScanFindings.Add(q); else if (s.ScanFindings[at].Level < q.Level) s.ScanFindings[at] = q;
             }
+            if (s.ScanFindings.Any(z => z.Cat == "Lịch sử lỗi" && (z.Level == Lv.Fail || z.Level == Lv.Warn))) s.ScanFindings.RemoveAll(z => z.Cat == "Lịch sử lỗi" && z.Level == Lv.Pass);
             foreach (var g in old.Gpus.Where(q => q.IsDiscrete && !s.Gpus.Any(w => w.Name == q.Name)))
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + g.Name, "Lần quét trước có, lần này không thấy. Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.") { Keep = true });
             Func<Session, string> cfg = z => string.Join("|", z.Specs.Where(r => r.K != "Màn hình chính" && r.K != "Pin" && r.K != "Công suất card tối đa").Select(r => r.K + r.V).ToArray()); bool newCfg = cfg(old) != cfg(s);
@@ -174,7 +175,11 @@ namespace KiemDinh
                 if (c.Key == "match" && newCfg) { n.Note = c.Note; continue; }      // cấu hình đổi: phải đối chiếu lại với tin rao
                 if (c.Key == "smart" || c.Key == "battery")
                 {
-                    if (n.Done || !c.Done || c.Key == "smart" && newDisk)
+                    // cảnh báo ở lần trước cũng chỉ được thêm; riêng "không rõ" không phải bằng chứng xấu nên bỏ khi lần này đã đọc được
+                    var was = c.Extra.Where(z => z.Level == Lv.Warn).ToList(); if (c.Status == Lv.Warn && c.Head != "") was.Add(new Finding(Lv.Warn, c.Name, c.Head, c.Detail));
+                    bool fresh = n.Done || !c.Done || c.Key == "smart" && newDisk;
+                    foreach (var z in was) if (!(n.Done && (z.Title.StartsWith("Không rõ") || z.Title.StartsWith("Chưa xác minh"))) && !(!fresh && z.Title == c.Head) && num(z.Title) != num(n.Head) && !n.Extra.Any(y => num(y.Title) == num(z.Title))) n.Extra.Add(z);
+                    if (fresh)
                     { if (c.Past != "") n.Past = c.Past; else if (c.Shown == Lv.Fail && n.Status != Lv.Fail) n.Past = c.Head + ". " + c.Detail; continue; }
                     c.Extra = n.Extra;      // lần này không đọc được: giữ kết quả cũ nhưng thêm cảnh báo mới
                 }
@@ -183,6 +188,13 @@ namespace KiemDinh
                 s.Checks[i] = c;
             }
             s.Started = old.Started; s.Price = old.Price; s.Swell = old.Swell;
+        }
+
+        // Người dùng tự chấm pin; nếu Windows không biết loại máy thì câu trả lời này cũng cho biết đó là laptop hay máy bàn
+        void SetBattery(Lv lv, string h)
+        {
+            var bt = S.C("battery"); bt.Status = lv; bt.Head = bt.Choice = h; bt.Detail = "Người dùng tự xem."; if (S.KindSure) return;
+            S.IsDesktop = lv == Lv.NA; S.IsLaptop = !S.IsDesktop;
         }
 
         // ---------- 1. Cấu hình ----------
@@ -199,8 +211,8 @@ namespace KiemDinh
             if (S.HiddenSoft) act.Children.Add(Wr(Bt("Máy này không có card đó, bỏ qua", () => { S.Dismiss(); SaveQuiet(); Go(0); }))); p.Children.Add(act);
             if (bt.Status == Lv.None || bt.Choice != "")      // tự chấm thì vẫn sửa lại được nếu bấm nhầm
             {
-                var k = new StackPanel(); k.Children.Add(T("Tự kiểm pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu.", 15, Mut, false, 3, 10)); Action<Lv, string> set = (lv, h) => { if (lv != Lv.NA && !S.IsDesktop) S.IsLaptop = true; bt.Status = lv; bt.Head = h; bt.Choice = h; bt.Detail = "Người dùng tự thử."; Go(0); };
-                k.Children.Add(Wr(Bt("Pin ổn", () => set(Lv.Pass, "Pin ổn")), Bt("Tụt nhanh", () => set(Lv.Warn, "Pin yếu, tụt nhanh")), Bt("Máy không có pin", () => set(Lv.NA, "Máy không có pin")))); p.Children.Add(Box(k));
+                var k = new StackPanel(); k.Children.Add(T("Tự kiểm pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu.", 15, Mut, false, 3, 10)); Action<Lv, string> set = (lv, h) => { SetBattery(lv, h); Go(0); };
+                k.Children.Add(Wr(Bt("Pin ổn", () => set(Lv.Pass, "Pin ổn")), Bt("Tụt nhanh", () => set(Lv.Warn, "Pin yếu, tụt nhanh")), Bt("Laptop mất pin", () => set(Lv.Warn, "Laptop không có pin")))); if (!S.KindSure || S.Desk) ((WrapPanel)k.Children[2]).Children.Add(Wr(Bt("Máy bàn, không có pin", () => set(Lv.NA, "Máy bàn, không có pin")))); p.Children.Add(Box(k));
             }
             if (sm.Status == Lv.None && Util.IsAdmin() || sm.Choice != "")
             {
@@ -256,7 +268,7 @@ namespace KiemDinh
             {
                 // an toàn trước đã: không làm nóng máy có pin phồng
                 top.Children.Clear(); Action<int> sw = z => { S.Swell = z; var bd = S.C("body"); if (z == 1 && bd.Choice.StartsWith("Pin phồng")) { bd.Status = Lv.None; bd.Choice = bd.Head = ""; } SaveQuiet(); Go(cur); };
-                if (S.Swell == 0) { top.Children.Add(T("Trước tiên: pin có bị phồng không?", 18, null, true)); top.Children.Add(T("Đặt máy lên mặt phẳng và nhìn ngang. Đáy bị cong, touchpad hoặc bàn phím bị đội lên, nắp không khép kín là pin phồng.", 15, Mut, false, 4, 12)); var sb = Wr(Bt("Không phồng", () => sw(1), true), Bt("Có phồng", () => sw(2))); if (!S.IsLaptop) sb.Children.Add(Wr(Bt("Máy bàn, không có pin", () => { S.IsDesktop = true; var bt = S.C("battery"); if (!bt.Done) { bt.Status = Lv.NA; bt.Choice = bt.Head = "Máy không có pin"; } sw(1); }))); top.Children.Add(sb); }
+                if (S.Swell == 0) { top.Children.Add(T("Trước tiên: pin có bị phồng không?", 18, null, true)); top.Children.Add(T("Đặt máy lên mặt phẳng và nhìn ngang. Đáy bị cong, touchpad hoặc bàn phím bị đội lên, nắp không khép kín là pin phồng.", 15, Mut, false, 4, 12)); var sb = Wr(Bt("Không phồng", () => sw(1), true), Bt("Có phồng", () => sw(2))); if (!S.KindSure) sb.Children.Add(Wr(Bt("Máy bàn, không có pin", () => { SetBattery(Lv.NA, "Máy bàn, không có pin"); SaveQuiet(); Go(cur); }))); top.Children.Add(sb); }
                 else { top.Children.Add(T("Pin phồng: không chạy tải", 18, Red, true)); top.Children.Add(T("Chạy nóng có thể gây cháy. Rút sạc, tắt máy và không mua khi chưa thay pin.", 15, null, false, 4, 12)); top.Children.Add(Wr(Bt("Tôi bấm nhầm, pin không phồng", () => sw(1)))); }
                 foreach (var g in rows.Children.OfType<Grid>()) foreach (var b in g.Children.OfType<Button>()) b.IsEnabled = false;
             }

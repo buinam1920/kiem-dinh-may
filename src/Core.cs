@@ -61,6 +61,8 @@ namespace KiemDinh
         public string Title = "Máy chưa quét";
         public string Model = "PC", Serial = "";
         public bool IsLaptop, IsDesktop, Scanned;      // cả hai đều false: chưa biết loại máy
+        public bool KindSure;   // loại máy do phần cứng khai, không phải do người dùng chọn
+        public bool Desk { get { return IsDesktop && !IsLaptop; } }
         public bool OwnOk;      // lần quét này có thật sự hỏi được máy có thuộc công ty không
         public List<Row> Specs = new List<Row>();
         public List<Row> Raw = new List<Row>();
@@ -73,8 +75,8 @@ namespace KiemDinh
         public List<GpuAdapter> Gpus = new List<GpuAdapter>();
         public bool HiddenSoft;        // chỉ dựa vào dấu vết cũ, người dùng có thể bác bỏ
         public string Dismissed = "";  // dấu vết card mà người dùng đã bác bỏ
-        // phải hỏi pin phồng trước khi chạy tải, trừ khi chắc chắn là máy bàn không có pin
-        public bool AskSwell { get { return Swell == 0 && (IsLaptop || C("battery").Status != Lv.NA); } }
+        // phải hỏi pin phồng trước khi chạy tải, trừ khi đã biết là máy bàn
+        public bool AskSwell { get { return Swell == 0 && !Desk; } }
         public void Dismiss()
         {
             Dismissed = HiddenGpu; HiddenGpu = ""; HiddenSoft = false;
@@ -246,10 +248,19 @@ namespace KiemDinh
         public static void JournalEnd() { if (mine) try { File.Delete(journal); mine = false; } catch { } }
 
         // Lỗi sập được chuyển sang file riêng và giữ lại tới khi người dùng xác nhận đó là do mình tắt máy
-        public static Finding JournalCheck(string serial)
+        public static Finding JournalCheck(ref string serial)
         {
             try
             {
+                // vừa khởi động lại Windows có khi chưa cho đọc serial: cùng tên máy mà một bên trống serial thì vẫn là máy này
+                foreach (var f in Directory.GetFiles(ReportsDir(), "*.txt").Where(z => Path.GetFileName(z).StartsWith("dang-test-") || Path.GetFileName(z).StartsWith("sap-may-")).OrderByDescending(z => z))
+                {
+                    string id = File.ReadAllLines(f).FirstOrDefault() ?? "", me = Id(""); if (!id.StartsWith(me)) continue;
+                    string had = id.Substring(me.Length); if (had == serial || had != "" && serial != "") continue;
+                    if (serial == "") { serial = had; break; }
+                    string to = FileFor(Path.GetFileName(f).StartsWith("dang") ? "dang-test" : "sap-may", serial);
+                    if (!File.Exists(to)) File.WriteAllText(to, Id(serial) + File.ReadAllText(f).Substring(me.Length)); File.Delete(f);
+                }
                 string JournalPath = FileFor("dang-test", serial), CrashPath = FileFor("sap-may", serial);
                 if (!mine && File.Exists(JournalPath))
                 {

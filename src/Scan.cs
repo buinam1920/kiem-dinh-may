@@ -55,7 +55,7 @@ namespace KiemDinh
                 // loại máy do BIOS khai cho Windows: 2 = máy xách tay, 1 và 3 = máy bàn
                 int pt = cs == null ? 0 : (int)N(cs, "PCSystemType"); if (pt == 2) s.IsLaptop = true; if (pt == 1 || pt == 3) s.IsDesktop = true; if (s.IsLaptop) s.IsDesktop = false;
             });
-            var carry = Util.JournalCheck(s.Serial); if (carry != null) s.Carry.Add(carry);
+            s.KindSure = s.IsLaptop || s.IsDesktop; string sn = s.Serial; var carry = Util.JournalCheck(ref sn); s.Serial = sn; if (carry != null) s.Carry.Add(carry);
             Try(x, 1, "Đọc CPU và RAM", () =>
             {
                 foreach (var c in Q("SELECT * FROM Win32_Processor"))
@@ -119,7 +119,7 @@ namespace KiemDinh
             if (smi != null && ad.Any(a => a.Vendor == 0x10DE))
             {
                 string o = Util.Run(smi, "--query-gpu=name,vbios_version,power.max_limit,pcie.link.gen.max,pcie.link.width.max --format=csv,noheader,nounits", 12000, out code);
-                if (code != 0) s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card NVIDIA không phản hồi", "Driver lỗi, hoặc card đã bị tháo/tắt/mất kết nối. " + o.Trim()));
+                if (code != 0) s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card NVIDIA không phản hồi", "Driver lỗi, hoặc card đã bị tháo/tắt/mất kết nối. " + o.Trim()) { Keep = true });
                 else foreach (var ln in o.Split('\n'))
                     {
                         var p = ln.Split(',').Select(q => q.Trim()).ToArray(); if (p.Length < 5) continue;
@@ -265,16 +265,22 @@ namespace KiemDinh
             var t = new byte[512]; Array.Copy(o, 16, t, 0, 512);
             return ParseAta(t, d);
         }
+        // Mã SMART chứa tuổi thọ SSD (giá trị chuẩn hóa, 100 = mới), theo bảng của smartmontools. Cùng một mã nhưng mỗi hãng một nghĩa
+        // (E9 là tuổi thọ ở Intel, là lượng đã ghi ở WD; CA là tuổi thọ ở Crucial, là cờ trạng thái ở Samsung), nên hãng lạ thì coi là không rõ
+        static int LifeCode(string model)
+        {
+            Func<string, bool> m = r => Regex.IsMatch(model, r, RegexOptions.IgnoreCase);
+            return m(@"^SAMSUNG|^MZ[-7N]") ? 0xB1 : m(@"^(Crucial|Micron|CT\d+\w*SSD|MTFD)") ? 0xCA : m(@"^INTEL") ? 0xE9 : m(@"^(KINGSTON|PNY|Patriot|Corsair|GIGABYTE|GP-GSTFS|SPCC|Silicon Power|GOODRAM|Apacer)") ? 0xE7 : 0;
+        }
         public static Lv ParseAta(byte[] t, DiskInfo d)
         {
-            var v = new Dictionary<int, ulong>(); int life = -1;
+            var v = new Dictionary<int, ulong>(); int life = -1, code = d.Media == 3 ? 0 : LifeCode(d.Model);
             for (int k = 0; k < 30; k++)
             {
                 int p = 2 + k * 12; if (t[p] == 0) continue;
                 ulong raw = 0; for (int j = 5; j >= 0; j--) raw = raw << 8 | t[p + 5 + j];
                 v[t[p]] = raw;
-                // tuổi thọ SSD: mỗi hãng một mã, giá trị chuẩn hóa 100 = mới
-                if (d.Media != 3 && new[] { 0xB1, 0xCA, 0xE7, 0xE9 }.Contains((int)t[p]) && (t[p + 3] >= 1 || t[p] == 0xCA) && t[p + 3] <= 100) life = life < 0 ? t[p + 3] : Math.Min(life, t[p + 3]);
+                if (t[p] == code && t[p + 3] <= 100) life = t[p + 3];
             }
             if (d.Media != 3 && d.Media != 4 && (v.ContainsKey(3) || v.ContainsKey(0x0A)) && life < 0) d.Media = 3;      // có chỉ số trục quay: là ổ HDD
             bool hdd = d.Media == 3;
@@ -302,7 +308,7 @@ namespace KiemDinh
                 else c.Head = "Không biết máy có pin không";
                 return;
             }
-            s.IsLaptop = true;
+            s.IsLaptop = s.KindSure = true; s.IsDesktop = false;
             string f = Path.Combine(Util.ReportsDir(), "pin-" + Guid.NewGuid().ToString("N") + ".xml"); int code;
             try { Util.Run("powercfg", "/batteryreport /xml /output \"" + f + "\"", 20000, out code); BatteryXml(s, XDocument.Load(f)); }
             catch { c.Status = Lv.None; c.Head = "Không đọc được độ chai pin"; c.Detail = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không rồi tự chấm."; }

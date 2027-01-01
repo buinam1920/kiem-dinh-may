@@ -172,7 +172,7 @@ namespace KiemDinh
             EventHandler tick = async (s, e) =>
             {
                 if (pow != null) { Native.POWER q; Native.GetSystemPowerStatus(out q); if (q.AC == 1) sawAc = true; if (q.AC == 0) sawBat = true; pow.Text = (q.AC == 1 ? "Đang cắm sạc" : "Đang dùng pin") + ", pin " + (q.Pct > 100 ? "?" : q.Pct.ToString()) + "%" + (sawAc && sawBat ? ". Nhận cắm và rút đúng" : ""); pow.Foreground = sawAc && sawBat ? Grn : Ink; }
-                if (loading) return; loading = true; var d = await Task.Run(() => UsbNow()); loading = false; if (stop || d == null) return; if (first == null) first = new HashSet<string>(d.Values.Select(v => v.Split('|')[0]));
+                if (loading) return; loading = true; var d = await Task.Run(() => UsbNow()); loading = false; if (stop) return; if (d == null) { if (first == null) usb.Text = "Không tự đếm được cổng trên máy này. Hãy cắm chuột vào từng cổng và xem nó có chạy không."; return; } if (first == null) first = new HashSet<string>(d.Values.Select(v => v.Split('|')[0]));
                 foreach (var v in d.Values) { var f = v.Split('|'); if (!first.Contains(f[0])) seen[f[0]] = f[1]; } foreach (var g in first.ToList()) if (!d.Values.Any(v => v.Split('|')[0] == g)) first.Remove(g);
                 usb.Text = seen.Count == 0 ? "Chưa thấy thiết bị nào mới cắm" : "Đã nhận ở " + seen.Count + " cổng khác nhau"; usb.Foreground = seen.Count == 0 ? Ink : Grn; list.Text = string.Join("\n", seen.Select(z => z.Value + " (" + z.Key + ")").ToArray());
             }; tm.Tick += tick; tm.Start(); tick(null, null); leave = () => { stop = true; tm.Stop(); };
@@ -187,11 +187,11 @@ namespace KiemDinh
         void PageBody()
         {
             var p = Page("Ngoại hình", "Nhìn kỹ ở chỗ sáng."); p.Children.Add(Box(BodyList()));
-            Judge(p, "body", "Ngoại hình thế nào?", S.C("battery").Status == Lv.NA ? new[] { "Tốt|p", "Trầy, cấn nhẹ|w", "Vào nước, cháy, sửa chắp vá|f" } : new[] { "Tốt|p", "Trầy, cấn nhẹ|w", "Pin phồng|f", "Vào nước, cháy, sửa chắp vá|f" });
+            Judge(p, "body", "Ngoại hình thế nào?", S.Desk ? new[] { "Tốt|p", "Trầy, cấn nhẹ|w", "Vào nước, cháy, sửa chắp vá|f" } : new[] { "Tốt|p", "Trầy, cấn nhẹ|w", "Pin phồng|f", "Vào nước, cháy, sửa chắp vá|f" });
         }
         UIElement BodyList()
         {
-            if (!S.IsDesktop) return Bullets((S.IsLaptop ? "" : "Nếu là laptop, xem các điểm dưới đây; máy bàn thì mở nắp thùng xem tụ phồng, vết cháy. ") + "Bản lề: mở đóng chậm, không kêu, không hở mép màn.", "Vỏ: không phồng dưới touchpad hay bàn phím (pin phồng rất nguy hiểm).", "Ốc dưới đáy: đủ ốc, không toét đầu (dấu hiệu từng sửa).", "Quạt: không kêu lạch cạch khi chạy tải.", "Cạnh và cổng: không có vết vào nước, rỉ sét.", "Tem và số serial dưới đáy khớp với: " + (S.Serial == "" ? "(không đọc được)" : S.Serial));
+            if (!S.Desk) return Bullets((S.IsLaptop ? "" : "Nếu là laptop, xem các điểm dưới đây; máy bàn thì mở nắp thùng xem tụ phồng, vết cháy. ") + "Bản lề: mở đóng chậm, không kêu, không hở mép màn.", "Vỏ: không phồng dưới touchpad hay bàn phím (pin phồng rất nguy hiểm).", "Ốc dưới đáy: đủ ốc, không toét đầu (dấu hiệu từng sửa).", "Quạt: không kêu lạch cạch khi chạy tải.", "Cạnh và cổng: không có vết vào nước, rỉ sét.", "Tem và số serial dưới đáy khớp với: " + (S.Serial == "" ? "(không đọc được)" : S.Serial));
             return Bullets("Mở nắp thùng: không có tụ phồng, vết cháy, bụi dày.", "Card: ốc không toét, tem còn, quạt quay đều, không võng.", "Nguồn: xem tem ghi rõ hãng và số W, không dùng nguồn vô danh.", "Quạt không kêu lạch cạch khi chạy tải.", "Chân cắm HDMI/DisplayPort không rỉ sét (dấu hiệu card đào để nơi ẩm).");
         }
     }
