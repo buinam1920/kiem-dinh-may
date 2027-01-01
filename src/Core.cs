@@ -54,21 +54,24 @@ namespace KiemDinh
     // Theo dõi việc sạc ở trang Cổng. Chỉ tin khi Windows báo đang nạp (hoặc pin đã đầy): nhận nguồn mà pin không nạp thì chưa chứng minh được gì
     public class ChargeWatch
     {
-        bool bat; int low = -1, idle; public bool Ok;      // Ok: của lượt cắm hiện tại, rút ra là phải chứng minh lại
+        bool bat; int low = -1, full = -1, idle; public bool Ok;      // Ok: của lượt cắm hiện tại, rút ra là phải chứng minh lại
         public bool Keep;      // máy không nên rút sạc: đừng khuyên xả pin
-        public bool Bad;      // pin thấp mà không nạp, kéo dài vài nhịp: lúc vừa cắm Windows báo trễ thì chưa phải lỗi
-        public bool Lost { get { return idle >= 3 || idle > 0 && bat && !Ok; } }      // không còn được coi là đã thử sạc đạt
+        public bool Bad;      // pin thấp mà không nạp kéo dài vài nhịp (lúc vừa cắm Windows báo trễ thì chưa phải lỗi), hoặc cắm điện mà pin vẫn tụt
+        public bool Wait { get { return !Bad && idle > 0 && idle < 3; } }
+        public bool Lost { get { return Bad || idle >= 3 || idle > 0 && bat && !Ok; } }      // không còn được coi là đã thử sạc đạt
         public bool Good;
         public string Feed(int line, int flag, int pct)
         {
             bool on = line == 1, fill = on && flag != 255 && (flag & 8) != 0, top = on && pct >= 95 && pct <= 100, dry = on && flag != 255 && !fill && pct < 50;
             if (line == 0) { bat = true; Ok = false; low = -1; }
+            if (!on || fill || top) full = on && pct <= 100 ? pct : -1; else if (full < 0 && pct <= 100) full = pct;      // mức pin lúc ngừng nạp: tụt từ 2% là điện vào không đủ
+            bool drop = on && flag != 255 && !fill && !top && pct <= full - 2;
             if (bat && (fill || top)) Ok = true;
             if (fill && pct <= 100) { if (low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct; }
-            idle = dry || bat && on && flag != 255 && !fill && !Ok ? idle + 1 : 0; if (idle >= 3) { Ok = false; low = -1; }
-            Bad = dry && idle >= 3; Good = Ok && on && !dry;
-            return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
-                : fill ? ", đang nạp" : idle > 0 && idle < 3 ? ". Đang chờ pin nạp, đợi vài giây" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp" + (Keep ? "" : ". Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc") : "") + (Good ? ". Sạc hoạt động đúng" : "");
+            idle = dry || bat && on && flag != 255 && !fill && !Ok ? idle + 1 : 0; if (drop || idle >= 3) { Ok = false; low = -1; }
+            Bad = drop || dry && idle >= 3; Good = Ok && (fill || top);
+            return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (drop ? ". Đang cắm điện mà pin vẫn tụt: sạc yếu, sạc hỏng hoặc đầu cắm chập chờn" : Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
+                : fill ? ", đang nạp" : Wait ? ". Đang chờ pin nạp, đợi vài giây" : on && !top && Ok ? ". Lúc nãy pin có nạp, giờ tạm ngừng. Nhiều máy tự ngừng ở khoảng 80%" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp" + (Keep ? "" : ". Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc") : "") + (Good ? ". Sạc hoạt động đúng" : "");
         }
     }
 
@@ -131,6 +134,7 @@ namespace KiemDinh
             string h = C("battery").Head; if (h == NoBat || h == "Laptop không nhận pin") return "Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.";
             if (flag != 255 && (flag & 128) != 0) return "Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.";
             if (WeakBat) return "Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.";
+            if (flag == 255 || pct > 100) return "Chưa đọc được mức pin: cứ giữ nguyên sạc. Làm xong các mục khác rồi hãy rút sạc 5 phút để thử pin.";
             return pct < 20 ? "Pin đang gần cạn (" + pct + "%). Sạc được 20% rồi hãy rút sạc để thử." : "";
         }
         public const string NoBat = "Laptop không có pin";
@@ -217,7 +221,7 @@ namespace KiemDinh
             else if (v.Warns > 0)
             {
                 v.Level = Lv.Warn; v.Title = "Mua được nếu giảm giá";
-                v.Text = all + (blind ? ", chưa thấy lỗi nặng nhưng CHƯA biết sức khỏe ổ cứng. Hãy tính sẵn tiền thay ổ. Có " : ", không có lỗi nặng, nhưng có ") + v.Warns + " điểm nên dùng để trả giá.";
+                v.Text = all + (blind ? ", chưa thấy lỗi nặng nhưng CHƯA biết sức khỏe ổ cứng. Hãy tính sẵn tiền thay ổ. Có " : ", không có lỗi nặng, nhưng có ") + v.Warns + " điểm nên dùng để trả giá." + (f.Any(x => x.Cat == "BIOS") ? " Chưa trả tiền khi chưa rõ mật khẩu BIOS." : "");
             }
             else
             {

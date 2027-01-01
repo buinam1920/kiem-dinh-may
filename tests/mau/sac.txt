@@ -8,7 +8,7 @@ ngung nap lau -> tried=False charged=False hoi=[App chưa thấy pin nạp đi�
   cam lai khong nap, hoi ngay -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
   cam lai khong nap -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
 pin gan chet: Đang cắm sạc, pin 70%. Có điện vào nhưng pin chưa nạp || Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng. Cứ cắm sạc vài phút, % pin phải tăng.
-mat tin hieu pin: Không rõ có cắm sạc không, pin ?% || Chưa đọc được mức pin: cứ giữ nguyên sạc, tự xem đèn sạc và biểu tượng pin ở góc màn hình.
+mat tin hieu pin: Không rõ có cắm sạc không, pin ?% || Chưa đọc được mức pin: cứ giữ nguyên sạc. Làm xong các mục khác rồi hãy rút sạc 5 phút để thử pin.
 Windows khong bao -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
 chua ro loai may -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
   chon may ban -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[]

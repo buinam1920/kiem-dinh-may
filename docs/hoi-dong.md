@@ -303,3 +303,14 @@ Round 25 scores were Opus 9.6 (có), GPT 9.4 (không, two P1), Gemini 9.7 (có).
 - Two low-value test lines removed. No rule added to `Carry`.
 Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin, a 4 GB machine.
 Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.
+
+# Round 27
+Round 26 scores were Opus 9.6 (có), GPT 9.4 (không, two P1), Gemini 9.7 (có). Changes:
+- `PlugNote` now covers an unreadable battery level for every page: keep the charger in, test the battery last. The ports page shows one charging card in that case, not two.
+- "Sạc hoạt động đúng" is shown only while charging or at 95% and above. After a proven charge that pauses, the page says so in neutral text. If the level falls 2% from where charging stopped while still plugged in, the success is withdrawn and the text turns red.
+- While waiting for Windows to report charging, the hint says "Cứ để sạc cắm yên." instead of asking to unplug.
+- BIOS password: wording says to check with the seller first, and the verdict adds "Chưa trả tiền khi chưa rõ mật khẩu BIOS."
+- Two more low-value test lines removed.
+Declined: keeping the BIOS warning when a later rescan cannot read WMI. It needs WMI to work once and then fail, and it would add another rule to `Carry`, which all three reviewers asked to freeze.
+Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin, a 4 GB machine, a machine with a BIOS password.
+Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.

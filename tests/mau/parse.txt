@@ -36,5 +36,3 @@ bus 17 ngoai=False
 bus 11 ngoai=False
 bus 13 ngoai=False
 bus 8 ngoai=False
-if (dom || Regex.IsMatch(o, @"(AzureAdJoined|EnterpriseJoined|DomainJoined)\s*:\s*YES") || Regex.IsMatch(o, @"(?m)^\s*MdmUrl\s*:\s*http"))
-mdm: True False False

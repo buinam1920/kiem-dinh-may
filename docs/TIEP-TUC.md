@@ -2,13 +2,13 @@
 
 ## Đang ở đâu
 - App đã dùng được: một file `dist/KiemDinhMay.exe`, mở thẳng từ USB, 10 bước từ quét cấu hình đến kết luận.
-- Đã qua 23 vòng hội đồng. Hai trên ba người chấm đã hài lòng, người thứ ba (Astra) hết lượt dùng nên chưa chấm từ vòng 21.
-- Sau vòng 23 đã làm đẹp giao diện (`Style.xaml`, `Ui.cs`, `Manual.cs`): chỉ đổi hình thức, không đổi chữ hay cách chấm. Hội đồng chưa xem bản này.
-- Các góp ý của vòng 23 đã sửa xong, `tests/chay.ps1` đúng hết. Người dùng yêu cầu tạm dừng ở đây.
+- Điểm từng vòng hội đồng nằm ở bảng bên dưới, thay đổi của từng vòng ở `docs/hoi-dong.md`.
+- Sau vòng 23 đã làm đẹp giao diện (`Style.xaml`, `Ui.cs`, `Manual.cs`): chỉ đổi hình thức, không đổi cách chấm.
+- Vòng 24 đến 26 chủ yếu sửa phần theo dõi sạc (`ChargeWatch`).
 
 ## Làm gì tiếp, theo thứ tự
 1. **Thử trên máy thật** (việc giá trị nhất, chưa làm): chép exe vào USB, mở trên một laptop có card rời (ví dụ RTX 3060) bằng quyền Admin, chạy hết các bước, rồi xem file trong `bao-cao`.
-2. Cho Astra chấm bản mới nhất một lần. Lượt dùng có lại từ 0:18 ngày 02/01/2027. Đề bài ở `docs/hoi-dong.md`.
+2. Đề bài hội đồng ở `docs/hoi-dong.md`. Chấm thêm trên máy này ít tác dụng, nên ưu tiên việc 1.
 3. Sửa những gì máy thật hoặc Astra chỉ ra. Opus khuyên không thêm luật vào phần gộp kết quả khi quét lại (`Carry` trong `Ui.cs`) nếu máy thật chưa gặp lỗi.
 
 ## Chưa kiểm chứng được
@@ -48,6 +48,7 @@ Máy dùng để viết app (Intel HD 620, không pin, không quyền Admin) kh�
 | 23 | 9.6 có | chưa chạy | 9.7 có |
 | 24 | chưa chạy | 9.4 không | chưa chạy |
 | 25 | 9.6 có | 9.4 không | 9.7 có |
+| 26 | 9.6 có | 9.4 không | 9.7 có |
 
 ## Đã cân nhắc và không làm
 - Báo BitLocker: người mua thường cài lại Windows.

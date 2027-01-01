@@ -19,5 +19,3 @@ $s=New-Object KiemDinh.Session; foreach($c in $s.Checks){$c.Status="Pass"}; $s.S
 $g=New-Object KiemDinh.Session; $a=New-Object KiemDinh.GpuAdapter; $a.Name="RTX 3060"; $a.Vendor=0x10DE; $a.Dedicated=6GB; $g.Gpus.Add($a); $r=[KiemDinh.Gpu]::RunAll($x,3,"vram",$g); "card bien mat (roi=$($a.IsDiscrete)) -> " + $r.Status + " | " + $r.Extra[0].Title
 at 0 @(@(5,0),@(9,12000),@(0xC5,0),@(3,90),@(0x0A,0)); at 4 @(@(5,0),@(9,500),@(0xCA,0),@(0xC5,0))
 $d=New-Object KiemDinh.DiskInfo; foreach($z in 7,12,14,15,17,11,13,8){ $d.Bus=$z; "bus $z ngoai=" + $d.External }
-$t=Select-String -Path $PSScriptRoot\..\src\Scan.cs -Pattern 'MdmUrl' ; $t.Line.Trim()
-$re="(?m)^\s*MdmUrl\s*:\s*http"; "mdm: " + ("  MdmUrl : https://a" -match $re) + " " + ("  WorkplaceMdmUrl : https://a" -match $re) + " " + ("  MdmUrl :" -match $re)

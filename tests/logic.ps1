@@ -207,3 +207,7 @@ $k=New-Object KiemDinh.ChargeWatch; $k.Keep=$true; 'pin gan chet 70% khong nap: 
 
 "---- vong 25"
 cw 'vua cam lai 45%, 1 nhip' @(@(0,0,45),@(1,0,45)); cw '  3 nhip' @(@(0,0,45),@(1,0,45),@(1,0,45),@(1,0,45)); cw 'dang nap roi khung 1 nhip' @(@(1,8,30),@(1,8,31),@(1,0,31))
+
+"---- vong 26"
+cw 'sac tot roi ngung, pin tut 70 con 68' @(@(0,0,70),@(1,8,70),@(1,0,69),@(1,0,68)); cw '  moi tut 1%' @(@(0,0,70),@(1,8,70),@(1,0,69)); cw '  nap lai' @(@(0,0,70),@(1,8,70),@(1,0,69),@(1,0,68),@(1,8,68)); cw 'khong nap, tut dan' @(@(1,0,70),@(1,0,69),@(1,0,68))
+$s=New-Object KiemDinh.Session; foreach($c in $s.Checks){$c.Status='Pass'}; $s.ScanFindings.Add((fd 'Warn' 'BIOS' 'Windows báo máy có mật khẩu BIOS' $false)); "mat khau BIOS: " + $s.Judge().Title + ' | ' + $s.Judge().Text

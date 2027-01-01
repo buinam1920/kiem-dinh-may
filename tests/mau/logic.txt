@@ -203,17 +203,17 @@ chet roi tot -> yeu=True best=96 | Pass Pin tốt, còn 96% | Còn giữ đượ
 thieu 1 vien chua cham, powercfg loi -> None Khong doc duoc | Info Còn 1 viên pin chưa đọc được
 bao cao: D&#249;ng thử pin ổn.
 ---- vong 20
-pin 90% -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc được 20% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: []
+pin 90% -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc được 20% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Chưa đọc được mức pin: cứ giữ nguyên sạc. Làm xong các mục khác rồi hãy rút sạc 5 phút để thử pin.]
 pin 2% -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
 0/0 -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
-0/0 roi cham Pin on -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc được 20% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: []
+0/0 roi cham Pin on -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc được 20% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Chưa đọc được mức pin: cứ giữ nguyên sạc. Làm xong các mục khác rồi hãy rút sạc 5 phút để thử pin.]
    noi:
 cham mat pin -> du dien: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | 3%: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | khong pin: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | khong ro: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.]
 95% roi 0/0 -> None Khong doc duoc | Info Lần quét trước: Pin tốt, còn 95%
    ket luan: Quét nhanh: chưa thấy lỗi
   rut sac -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
 0/0 roi 92% -> Pass Pin tốt, còn 92% |
-  rut sac -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc được 20% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: []
+  rut sac -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc được 20% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Chưa đọc được mức pin: cứ giữ nguyên sạc. Làm xong các mục khác rồi hãy rút sạc 5 phút để thử pin.]
 2% roi 92% -> Pass Pin tốt, còn 92% | Warn Pin chai nặng, còn 2%
   rut sac -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
 95% roi powercfg loi -> Pass Pin tốt, còn 95% |
@@ -235,7 +235,7 @@ day 100%, rut cam -> ok=True bad=False | Đang cắm sạc, pin 99%. Sạc hoạ
 thap khong nap, nhich 1%, rut -> ok=False bad=False | Đang dùng pin, pin 41%
 30-31 dang nap roi ngung lau -> ok=False bad=True | Đang cắm sạc, pin 31%. Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu
 30-31 roi ngung 1 nhip -> ok=True bad=False | Đang cắm sạc, pin 31%, đang nạp. Sạc hoạt động đúng
-79-80 roi hang gioi han -> ok=True bad=False | Đang cắm sạc, pin 80%. Sạc hoạt động đúng
+79-80 roi hang gioi han -> ok=True bad=False | Đang cắm sạc, pin 80%. Lúc nãy pin có nạp, giờ tạm ngừng. Nhiều máy tự ngừng ở khoảng 80%
 sac tot roi rut ra -> ok=False bad=False | Đang dùng pin, pin 60%
 chua cham ->
 cham tot, chua sac -> Chưa thử được sạc pin
@@ -255,3 +255,9 @@ pin gan chet 70% khong nap: Đang cắm sạc, pin 70%. Có điện vào nhưng 
 vua cam lai 45%, 1 nhip -> ok=False bad=False | Đang cắm sạc, pin 45%. Đang chờ pin nạp, đợi vài giây
   3 nhip -> ok=False bad=True | Đang cắm sạc, pin 45%. Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu
 dang nap roi khung 1 nhip -> ok=True bad=False | Đang cắm sạc, pin 31%. Đang chờ pin nạp, đợi vài giây
+---- vong 26
+sac tot roi ngung, pin tut 70 con 68 -> ok=False bad=True | Đang cắm sạc, pin 68%. Đang cắm điện mà pin vẫn tụt: sạc yếu, sạc hỏng hoặc đầu cắm chập chờn
+  moi tut 1% -> ok=True bad=False | Đang cắm sạc, pin 69%. Lúc nãy pin có nạp, giờ tạm ngừng. Nhiều máy tự ngừng ở khoảng 80%
+  nap lai -> ok=True bad=False | Đang cắm sạc, pin 68%, đang nạp. Sạc hoạt động đúng
+khong nap, tut dan -> ok=False bad=True | Đang cắm sạc, pin 68%. Đang cắm điện mà pin vẫn tụt: sạc yếu, sạc hỏng hoặc đầu cắm chập chờn
+mat khau BIOS: Mua được nếu giảm giá | Đã kiểm tra đủ, không có lỗi nặng, nhưng có 1 điểm nên dùng để trả giá. Chưa trả tiền khi chưa rõ mật khẩu BIOS.
