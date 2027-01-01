@@ -123,7 +123,7 @@ namespace KiemDinh
         public Check C(string key) { return Checks.First(c => c.Key == key); }
 
         // pin phồng thì không được hiện bất kỳ lời khuyên nào bảo cắm sạc hay dùng pin
-        public string Say(Check c) { return Swell == 2 || c.Hint == "" ? c.Detail : (c.Detail + " " + c.Hint).Trim(); }
+        public string Say(Check c) { return Swell == 2 || c.Hint == "" || c.Key == "battery" && !IsLaptop ? c.Detail : (c.Detail + " " + c.Hint).Trim(); }
 
         public List<Finding> AllFindings()
         {
@@ -172,6 +172,7 @@ namespace KiemDinh
                 v.Level = v.Warns > 0 ? Lv.Warn : Lv.Info;
                 v.Title = started ? "Chưa kiểm tra đủ" : (v.Warns > 0 ? "Quét nhanh: có điểm cần chú ý" : "Quét nhanh: chưa thấy lỗi");
                 v.Text = "Còn " + v.Missing.Count + " mục chưa kiểm tra" + (v.Warns > 0 ? ", và có " + v.Warns + " cảnh báo" : "") + ". Chưa nên trả tiền.";
+                if (!Util.IsAdmin() && v.Missing.All(c => c.Key == "smart" || c.Key == "disk")) v.Text += " Chỉ còn phần ổ cứng, cần quyền Admin. Người bán không cho thì coi như chưa biết ổ tốt hay hỏng, hãy tính sẵn tiền thay ổ.";
             }
             else if (v.Warns > 0)
             {

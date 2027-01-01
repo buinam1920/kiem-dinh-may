@@ -115,6 +115,7 @@ namespace KiemDinh
         {
             List<GpuAdapter> ad;
             try { ad = Gpu.List(); } catch { ad = new List<GpuAdapter>(); }
+            if (ad.Count == 0) { System.Threading.Thread.Sleep(2000); try { ad = Gpu.List(); } catch { } }      // driver đang khởi động lại thì chờ một nhịp
             s.Gpus = ad; var wmi = Q("SELECT * FROM Win32_VideoController");
             foreach (var g in ad)
                 s.Specs.Add(new Row(g.IsDiscrete ? "Card rời" : "Card tích hợp", g.Name + (g.IsDiscrete ? ", " + Util.GB(g.Dedicated) + " VRAM" : "")));
@@ -381,7 +382,7 @@ namespace KiemDinh
         }
         // card rời Intel Arc A/B, phân biệt bằng mã thiết bị vì tên "Arc" cũng dùng cho card tích hợp
         static bool Arc(string id) { return Regex.IsMatch(id, @"VEN_8086&DEV_(56[9ABC]|E2[012])", RegexOptions.IgnoreCase); }
-        static bool Discrete(string n) { return Regex.IsMatch(n, @"\b(RX(?! Vega (\d|1[01])\b)|R[579]|HD|Pro W?X?\d+\w*|XT|RX\d{3,4}\w*|FirePro|Radeon(\(TM\))? (5[2-5]\d|6[1-3]\d)X?)\b", RegexOptions.IgnoreCase); }
+        static bool Discrete(string n) { return !Regex.IsMatch(n, @"\bR[2-9] Graphics\s*$|HD \d{4}[DG]\b", RegexOptions.IgnoreCase) && Regex.IsMatch(n, @"\b(RX(?! Vega (\d|1[01])\b)|R[579]|HD|Pro W?X?\d+\w*|XT|RX\d{3,4}\w*|FirePro|Radeon(\(TM\))? (5[2-5]\d|6[1-3]\d)X?)\b", RegexOptions.IgnoreCase); }
         static void Hide(Session s, string n, string why)
         { if (s.HiddenGpu == "") s.HiddenGpu = n; s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Chưa thể test card: " + n, why + " Yêu cầu người bán bật lên rồi bấm Quét lại.")); }
 

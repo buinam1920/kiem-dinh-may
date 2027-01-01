@@ -397,6 +397,8 @@ namespace KiemDinh
             if (gone != null) { var q = new Outcome(Lv.None, "Không còn thấy " + gone.Name + " như lúc quét. Bấm Quét lại ở trang Cấu hình."); q.Extra.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + gone.Name, "Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.")); return q; } if (l.Count == 0) return new Outcome(Lv.None, "Không thấy card đồ họa có driver. Cài driver rồi chạy lại.");
             var disc = l.Where(g => g.IsDiscrete).ToList(); var use = kind == "combo" ? (disc.Count > 0 ? disc : l).Take(1).ToList() : l;
             var txt = new List<string>(); var all = new Outcome(Lv.Pass, ""); double off = 0;
+            if (kind != "combo") foreach (var n in s.Gpus.Where(g => !g.IsDiscrete).GroupBy(g => g.Name).Where(g => l.Count(z => z.Name == g.Key) < g.Count()).Select(g => g.Key))
+                all.Extra.Add(new Finding(Lv.Info, "Card tích hợp", "Chưa test được card tích hợp " + n, "Lúc quét có, lúc chạy bài này không còn thấy.") { Limit = true });
             // card rời là thứ đáng tiền: nhận 80% thời gian
             foreach (var g in use)
             {
