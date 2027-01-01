@@ -402,7 +402,7 @@ namespace KiemDinh
                 txt.Add(o.Detail); all.Extra.AddRange(o.Extra);
                 if (o.Status == Lv.Fail) all.Status = Lv.Fail;
                 else if (o.Status == Lv.None && all.Status != Lv.Fail && (g.IsDiscrete || disc.Count == 0)) all.Status = Lv.None;
-                else if (o.Status == Lv.None) all.Extra.Add(new Finding(Lv.Info, "Card tích hợp", "Chưa test được card tích hợp", o.Detail));
+                else if (o.Status == Lv.None) all.Extra.Add(new Finding(Lv.Info, "Card tích hợp", "Chưa test được card tích hợp " + g.Name, o.Detail) { Limit = true });
                 off += share;
             }
             all.Detail = string.Join(" ", txt.ToArray()); return all;

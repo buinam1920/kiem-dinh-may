@@ -34,6 +34,18 @@ namespace KiemDinh
         // mức hiển thị: đã từng lỗi thì không bao giờ hiện xanh
         public Lv Shown { get { return Past != "" || Extra.Any(f => f.Level == Lv.Fail) ? Lv.Fail : Status; } }
         public bool Done { get { return Status != Lv.None; } }
+        // cảnh báo đã đo được ở lần chạy trước: chạy lại không được làm nó biến mất
+        public List<Finding> Aged()
+        {
+            const string tag = " (lần chạy trước)"; var l = Extra.Where(f => f.Level == Lv.Warn).ToList();
+            if (Status == Lv.Warn && !Manual) l.Add(new Finding(Lv.Warn, Name, Head != "" ? Head : Name + ": có vấn đề nhẹ", Detail));
+            return l.Select(f => f.Title.EndsWith(tag) ? f : new Finding(Lv.Warn, f.Cat, f.Title + tag, f.Detail)).ToList();
+        }
+        public void AddAged(List<Finding> old)
+        {
+            Func<string, string> key = z => System.Text.RegularExpressions.Regex.Replace(z.Replace(" (lần chạy trước)", ""), @"\d+([.,]\d+)?", "#");
+            foreach (var f in old) if (!Extra.Any(e => key(e.Title) == key(f.Title)) && !(Status == Lv.Warn && key(f.Title) == key(Name + ": có vấn đề nhẹ"))) Extra.Add(f);
+        }
     }
 
     public class Row { public string K, V; public Row(string k, string v) { K = k; V = v; } }
@@ -62,6 +74,7 @@ namespace KiemDinh
         public string Model = "PC", Serial = "";
         public bool IsLaptop, IsDesktop, Scanned;      // cả hai đều false: chưa biết loại máy
         public bool KindSure;   // loại máy do phần cứng khai, không phải do người dùng chọn
+        public bool HasBat;     // Windows có thấy pin (của laptop, hoặc của bộ lưu điện cắm vào máy bàn)
         public bool Desk { get { return IsDesktop && !IsLaptop; } }
         public bool OwnOk;      // lần quét này có thật sự hỏi được máy có thuộc công ty không
         public List<Row> Specs = new List<Row>();
@@ -161,7 +174,7 @@ namespace KiemDinh
                 v.Level = Lv.Pass; v.Title = "Đạt, có thể mua";
                 v.Text = "Đã kiểm tra đủ và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test.";
             }
-            if (v.Level == Lv.Pass || v.Level == Lv.Warn) foreach (var q in f.Where(z => z.Limit)) v.Text += " Lưu ý: " + q.Title.Substring(0, 1).ToLower() + q.Title.Substring(1) + ".";
+            if (v.Level == Lv.Pass || v.Level == Lv.Warn) foreach (var q in f.Where(z => z.Limit).Select(z => z.Title).Distinct()) v.Text += " Lưu ý: " + q.Substring(0, 1).ToLower() + q.Substring(1) + ".";
             return v;
         }
     }
@@ -248,41 +261,46 @@ namespace KiemDinh
         public static void JournalEnd() { if (mine) try { File.Delete(journal); mine = false; } catch { } }
 
         // Lỗi sập được chuyển sang file riêng và giữ lại tới khi người dùng xác nhận đó là do mình tắt máy
-        public static Finding JournalCheck(ref string serial)
+        static readonly HashSet<string> skip = new HashSet<string>();
+        public static List<Finding> JournalCheck(string serial)
         {
+            var shown = new List<Finding>();
             try
             {
-                // vừa khởi động lại Windows có khi chưa cho đọc serial: cùng tên máy mà một bên trống serial thì vẫn là máy này
-                foreach (var f in Directory.GetFiles(ReportsDir(), "*.txt").Where(z => Path.GetFileName(z).StartsWith("dang-test-") || Path.GetFileName(z).StartsWith("sap-may-")).OrderByDescending(z => z))
-                {
-                    string id = File.ReadAllLines(f).FirstOrDefault() ?? "", me = Id(""); if (!id.StartsWith(me)) continue;
-                    string had = id.Substring(me.Length); if (had == serial || had != "" && serial != "") continue;
-                    if (serial == "") { serial = had; break; }
-                    string to = FileFor(Path.GetFileName(f).StartsWith("dang") ? "dang-test" : "sap-may", serial);
-                    if (!File.Exists(to)) File.WriteAllText(to, Id(serial) + File.ReadAllText(f).Substring(me.Length)); File.Delete(f);
-                }
-                string JournalPath = FileFor("dang-test", serial), CrashPath = FileFor("sap-may", serial);
-                if (!mine && File.Exists(JournalPath))
-                {
-                    var j = File.ReadAllText(JournalPath).Split('\n');
-                    if (j.Length >= 3 && j[0] == Id(serial))
+                // Vừa khởi động lại Windows có khi chưa cho đọc serial. Cùng tên máy mà một bên trống serial thì chỉ là "có thể": báo nhẹ, không sửa file
+                Func<string, bool> ours = f => { string id = File.ReadAllLines(f).FirstOrDefault() ?? "", me = Id(""); return id == Id(serial) || id == me || serial == "" && id.StartsWith(me); };
+                if (!mine) foreach (var f in Directory.GetFiles(ReportsDir(), "dang-test-*.txt"))
+                    try
                     {
-                        var at = new DateTime(long.Parse(j[2]), DateTimeKind.Utc);
-                        bool reboot = DateTime.UtcNow - TimeSpan.FromMilliseconds(Native.GetTickCount64()) > at;
-                        if (reboot || !File.Exists(CrashPath)) Write(CrashPath, j[0] + "\n" + j[1] + "\n" + j[2] + "\n" + (reboot ? "1" : "0"));
-                        File.Delete(JournalPath);
+                        if (!ours(f)) continue;
+                        var j = File.ReadAllText(f).Split('\n'); string to = Path.Combine(ReportsDir(), "sap-may-" + Path.GetFileName(f).Substring(10));
+                        if (j.Length >= 3)
+                        {
+                            bool reboot = DateTime.UtcNow - TimeSpan.FromMilliseconds(Native.GetTickCount64()) > new DateTime(long.Parse(j[2]), DateTimeKind.Utc);
+                            if (reboot || !File.Exists(to)) Write(to, j[0] + "\n" + j[1] + "\n" + j[2] + "\n" + (reboot ? "1" : "0"));
+                        }
+                        File.Delete(f);
                     }
-                }
-                if (!File.Exists(CrashPath)) return null;
-                var l = File.ReadAllText(CrashPath).Split('\n');
-                if (l.Length < 4 || l[0] != Id(serial)) return null;
-                var when = new DateTime(long.Parse(l[2]), DateTimeKind.Utc).ToLocalTime().ToString("HH:mm dd/MM/yyyy");
-                if (l[3] == "1") return new Finding(Lv.Fail, "Sập máy", "Máy tự tắt hoặc khởi động lại khi đang chạy bài: " + l[1], "Lúc " + when + ". Thường do nguồn yếu, quá nhiệt, hoặc lỗi main, card, RAM.");
-                return new Finding(Lv.Warn, "Dừng đột ngột", "Lần trước app bị đóng đột ngột khi đang chạy bài: " + l[1], "Lúc " + when + ". Hãy chạy lại bài này cho chắc.");
+                    catch { }
+                foreach (var f in Directory.GetFiles(ReportsDir(), "sap-may-*.txt"))
+                    try
+                    {
+                        if (skip.Contains(f) || !ours(f)) continue;
+                        var l = File.ReadAllText(f).Split('\n'); if (l.Length < 4) continue;
+                        string when = "Lúc " + new DateTime(long.Parse(l[2]), DateTimeKind.Utc).ToLocalTime().ToString("HH:mm dd/MM/yyyy") + ". "; bool down = l[3] == "1", sure = l[0] == Id(serial);
+                        string why = down ? "Thường do nguồn yếu, quá nhiệt, hoặc lỗi main, card, RAM." : "Hãy chạy lại bài này cho chắc.";
+                        shown.Add(!sure ? new Finding(Lv.Warn, down ? "Sập máy" : "Dừng đột ngột", "Có thể máy này từng " + (down ? "sập" : "bị đóng app đột ngột") + " khi đang chạy bài: " + l[1], when + "Trùng tên máy nhưng không đối chiếu được số serial. " + why)
+                            : down ? new Finding(Lv.Fail, "Sập máy", "Máy tự tắt hoặc khởi động lại khi đang chạy bài: " + l[1], when + why)
+                            : new Finding(Lv.Warn, "Dừng đột ngột", "Lần trước app bị đóng đột ngột khi đang chạy bài: " + l[1], when + why));
+                        shown[shown.Count - 1].Dev = f; shown[shown.Count - 1].Soft = !sure;
+                    }
+                    catch { }
             }
-            catch { return null; }
+            catch { }
+            return shown;
         }
-        public static void CrashForget(string serial) { try { File.Delete(FileFor("sap-may", serial)); } catch { } }
+        // file chưa chắc của máy này thì chỉ bỏ qua trong lần mở này, không xóa: có thể là bằng chứng của máy khác
+        public static void CrashForget(IEnumerable<Finding> seen) { foreach (var f in seen) { skip.Add(f.Dev); if (!f.Soft) try { File.Delete(f.Dev); } catch { } } }
 
         public static bool OnBattery() { Native.POWER p; return Native.GetSystemPowerStatus(out p) && p.AC == 0; }
     }

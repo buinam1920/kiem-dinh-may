@@ -84,7 +84,7 @@ namespace KiemDinh
         {
             var c = s.C(key); DateTime from = DateTime.Now; bool bat = Util.OnBattery();
             if (c.Status == Lv.Fail || c.Extra.Any(f => f.Level == Lv.Fail)) c.Past = (c.Detail + " " + string.Join(" ", c.Extra.Where(f => f.Level == Lv.Fail).Select(f => f.Title + ".").ToArray())).Trim();
-            c.Status = Lv.None; c.Detail = ""; c.Extra = new List<Finding>();
+            var aged = c.Aged(); c.Status = Lv.None; c.Detail = ""; c.Extra = new List<Finding>();
             Util.JournalStart(s.Serial, c.Name); Outcome o = null;
             using (var w = new Timer(_ => { if (Util.OnBattery()) bat = true; }, null, 1000, 1000))
             try
@@ -106,7 +106,7 @@ namespace KiemDinh
             if (ev.WheaFatal > 0) { o.Status = Lv.Fail; o.Detail = "Windows ghi " + ev.WheaFatal + " lỗi phần cứng nặng (WHEA) trong lúc chạy. " + o.Detail; }
             else if (ev.WheaFixed > 0) o.Extra.Add(new Finding(Lv.Warn, c.Name, "Windows ghi lỗi phần cứng tự sửa khi đang chạy: " + c.Name, ev.WheaFixed + " lỗi WHEA."));
             if (ev.Gpu > 0 && o.Status != Lv.Fail) { o.Status = Lv.Fail; o.Detail = "Driver card bị treo trong lúc chạy, card không ổn định. " + o.Detail; }
-            c.Status = o.Status; c.Detail = o.Detail; c.Extra = o.Extra;
+            c.Status = o.Status; c.Detail = o.Detail; c.Extra = o.Extra; c.AddAged(aged);
         }
     }
 }

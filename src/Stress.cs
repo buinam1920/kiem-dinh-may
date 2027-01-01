@@ -224,7 +224,7 @@ namespace KiemDinh
                 }
                 if (hung) { txt.Add(d.Model + ": treo hơn 30 giây khi đọc, ổ hỏng."); worst = Lv.Fail; continue; }
                 if (x.Cancel) { if (r.Err > 0) { txt.Add(d.Model + ": " + r.Err + " lỗi đọc trước khi bấm Dừng."); worst = Lv.Fail; } break; }
-                if (r.Denied || r.Bytes == 0 && r.Err == 0) { txt.Add(d.Model + ": Windows không cho đọc trực tiếp."); skipped = true; continue; }
+                if (r.Err == 0 && (r.Denied || r.Bytes == 0)) { txt.Add(d.Model + ": Windows không cho đọc trực tiếp."); skipped = true; continue; }
                 double mbs = r.Busy > 0 ? r.Counted / r.Busy / 1e6 : 0, min = d.Bus == 8 ? 0 : d.Bus == 17 ? 300 : d.Media == 4 ? 100 : d.Media == 3 ? 25 : 0;
                 txt.Add(d.Model + ": đọc " + Math.Round(r.Bytes / 1e9, 1) + " GB, khoảng " + Math.Round(mbs) + " MB/s" + (mbs < min ? " (chậm bất thường)" : "") + ", " + r.Err + " lỗi" + (r.Slow > 0 ? ", " + r.Slow + " chỗ đọc rất chậm" : "") + ".");
                 if (r.Err > 0) worst = Lv.Fail; else if ((r.Slow > 2 || mbs < min) && worst != Lv.Fail) worst = Lv.Warn;

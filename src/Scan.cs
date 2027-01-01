@@ -55,7 +55,7 @@ namespace KiemDinh
                 // loại máy do BIOS khai cho Windows: 2 = máy xách tay, 1 và 3 = máy bàn
                 int pt = cs == null ? 0 : (int)N(cs, "PCSystemType"); if (pt == 2) s.IsLaptop = true; if (pt == 1 || pt == 3) s.IsDesktop = true; if (s.IsLaptop) s.IsDesktop = false;
             });
-            s.KindSure = s.IsLaptop || s.IsDesktop; string sn = s.Serial; var carry = Util.JournalCheck(ref sn); s.Serial = sn; if (carry != null) s.Carry.Add(carry);
+            s.KindSure = s.IsLaptop || s.IsDesktop; s.Carry.AddRange(Util.JournalCheck(s.Serial));
             Try(x, 1, "Đọc CPU và RAM", () =>
             {
                 foreach (var c in Q("SELECT * FROM Win32_Processor"))
@@ -93,7 +93,7 @@ namespace KiemDinh
             if (d.Count > 0) types.TryGetValue((int)N(d[0], "SMBIOSMemoryType"), out t);
             double sp = d.Count == 0 ? 0 : d.Min(a => N(a, "ConfiguredClockSpeed"));
             if (total == 0) { var m = new Native.MEMORYSTATUSEX(); Native.GlobalMemoryStatusEx(m); total = m.total; }
-            s.Specs.Add(new Row("RAM", Util.GB(total) + " " + t + (sp > 0 ? " " + sp + " MT/s" : "") + ", " + d.Count + " thanh / " + slots + " khe"));
+            s.Specs.Add(new Row("RAM", Util.GB(total) + (string.IsNullOrEmpty(t) ? "" : " " + t) + (sp > 0 ? " " + sp + " MT/s" : "") + (d.Count == 0 ? ", không đọc được số thanh" : ", " + d.Count + " thanh / " + slots + " khe")));
             foreach (var a in d)
                 s.Raw.Add(new Row("RAM " + S(a, "DeviceLocator"), Util.GB(N(a, "Capacity")) + " " + S(a, "ConfiguredClockSpeed") + " MT/s " + S(a, "Manufacturer") + " " + S(a, "PartNumber")));
             if (d.Count == 1 && slots >= 2)
@@ -290,8 +290,9 @@ namespace KiemDinh
             bool bad = pend > 0 || unc > 0 || real > 0;
             if (!bad && (hdd ? !(v.ContainsKey(5) && v.ContainsKey(0xC5)) : !(v.ContainsKey(5) || life >= 0))) { d.SmartText = "ổ không đưa đủ chỉ số để kết luận."; return Lv.None; }
             d.SmartOk = true; d.NoWear = !hdd && life < 0 && !bad; var tx = new List<string>();
+            if (!hdd) tx.Add(life >= 0 ? "còn khoảng " + life + "% tuổi thọ" : "không rõ tuổi thọ"); if (v.ContainsKey(9)) tx.Add("chạy " + (g(9) & 0xFFFFFF) + " giờ");
             if (v.ContainsKey(5)) tx.Add(real + " sector đã thay"); if (v.ContainsKey(0xC5)) tx.Add(pend + " sector chờ thay"); if (v.ContainsKey(0xC6)) tx.Add(unc + " sector không đọc được");
-            d.SmartText = (hdd ? "" : life >= 0 ? "còn khoảng " + life + "% tuổi thọ, " : "không rõ tuổi thọ, ") + (v.ContainsKey(9) ? "chạy " + (g(9) & 0xFFFFFF) + " giờ, " : "") + string.Join(", ", tx.ToArray()) + ".";
+            d.SmartText = string.Join(", ", tx.ToArray()) + ".";
             d.Worn = life >= 0 && life <= 20; if (hdd && (pend > 0 || unc > 0 || real >= 50)) return Lv.Fail;
             return bad || d.NoWear || (life >= 0 && life <= 20) ? Lv.Warn : Lv.Pass;
         }
@@ -303,12 +304,13 @@ namespace KiemDinh
             Native.POWER pw; bool known = Native.GetSystemPowerStatus(out pw) && pw.Flag != 255; bool has = known && (pw.Flag & 128) == 0 || Q("SELECT Name FROM Win32_Battery").Count > 0;
             if (!has)
             {
-                if (s.IsLaptop) { c.Status = Lv.Warn; c.Head = "Laptop không nhận pin"; c.Detail = "Pin chết, lỏng cáp hoặc đã bị tháo. Tính tiền thay pin khi trả giá."; }
+                if (s.IsLaptop && known) { c.Status = Lv.Warn; c.Head = "Laptop không nhận pin"; c.Detail = "Pin chết, lỏng cáp hoặc đã bị tháo. Tính tiền thay pin khi trả giá."; }
                 else if (s.IsDesktop && known) { c.Status = Lv.NA; c.Detail = "Máy bàn."; }
-                else c.Head = "Không biết máy có pin không";
+                else c.Head = s.IsLaptop ? "Windows không báo trạng thái pin" : "Không biết máy có pin không";
                 return;
             }
-            s.IsLaptop = s.KindSure = true; s.IsDesktop = false;
+            // BIOS khai máy bàn mà lại có pin: có thể là bộ lưu điện cắm USB, có thể là laptop khai sai. Để người dùng trả lời
+            s.HasBat = true; if (s.IsDesktop) s.IsDesktop = s.KindSure = false; else s.IsLaptop = s.KindSure = true;
             string f = Path.Combine(Util.ReportsDir(), "pin-" + Guid.NewGuid().ToString("N") + ".xml"); int code;
             try { Util.Run("powercfg", "/batteryreport /xml /output \"" + f + "\"", 20000, out code); BatteryXml(s, XDocument.Load(f)); }
             catch { c.Status = Lv.None; c.Head = "Không đọc được độ chai pin"; c.Detail = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không rồi tự chấm."; }
