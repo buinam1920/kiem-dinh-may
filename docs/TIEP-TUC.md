@@ -4,7 +4,7 @@
 - App đã dùng được: một file `dist/KiemDinhMay.exe`, mở thẳng từ USB, 10 bước từ quét cấu hình đến kết luận.
 - Điểm từng vòng hội đồng nằm ở bảng bên dưới, thay đổi của từng vòng ở `docs/hoi-dong.md`.
 - Sau vòng 23 đã làm đẹp giao diện (`Style.xaml`, `Ui.cs`, `Manual.cs`): chỉ đổi hình thức, không đổi cách chấm.
-- Vòng 24 đến 26 chủ yếu sửa phần theo dõi sạc (`ChargeWatch`).
+- Vòng 24 đến 27 chủ yếu sửa phần theo dõi sạc. `ChargeWatch` đã viết gọn lại sau vòng 27, không nên vá thêm khi chưa thử pin thật.
 
 ## Làm gì tiếp, theo thứ tự
 1. **Thử trên máy thật** (việc giá trị nhất, chưa làm): chép exe vào USB, mở trên một laptop có card rời (ví dụ RTX 3060) bằng quyền Admin, chạy hết các bước, rồi xem file trong `bao-cao`.
@@ -49,6 +49,7 @@ Máy dùng để viết app (Intel HD 620, không pin, không quyền Admin) kh�
 | 24 | chưa chạy | 9.4 không | chưa chạy |
 | 25 | 9.6 có | 9.4 không | 9.7 có |
 | 26 | 9.6 có | 9.4 không | 9.7 có |
+| 27 | 9.6 có | 9.4 không | 9.7 có |
 
 ## Đã cân nhắc và không làm
 - Báo BitLocker: người mua thường cài lại Windows.

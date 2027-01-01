@@ -314,3 +314,14 @@ Round 26 scores were Opus 9.6 (có), GPT 9.4 (không, two P1), Gemini 9.7 (có).
 Declined: keeping the BIOS warning when a later rescan cannot read WMI. It needs WMI to work once and then fail, and it would add another rule to `Carry`, which all three reviewers asked to freeze.
 Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin, a 4 GB machine, a machine with a BIOS password.
 Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.
+
+# Round 28
+Round 27 scores were Opus 9.6 (có), GPT 9.4 (không, two P1), Gemini 9.7 (có). `ChargeWatch` was rewritten as one small state machine instead of patched again, and is meant to be frozen after this:
+- Every conclusion belongs to the current plug-in; unplugging resets it. Green needs Windows to report charging. A battery at 95% or more that is not charging shows neutral text ("Pin gần đầy nên không nạp thêm"); after an unplug and replug it is enough to avoid the "chưa thử được sạc" note, but it is never called working.
+- The level where charging stopped (or the third tick after plugging in, so one late reading cannot trigger it) is the baseline. A 2% fall while plugged in turns red at any level, also above 95%.
+- A charging fault seen on the ports page is stored as a Warn in that check's `Extra`, so it reaches the sidebar, verdict and report even if "Tốt" was already chosen. It is removed only when charging is seen again.
+- BIOS password: verdict title is now "Khoan trả tiền", and the scan page has a button "Đã mở BIOS, không đòi mật khẩu".
+- Ports page: when both the machine type and the power status are unknown, the buyer is asked for the machine type and "Tốt" asks about charging.
+- Charge test cases print states instead of full sentences; one duplicate removed.
+`Carry` was not touched. Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin, a 4 GB machine, a machine with a BIOS password.
+Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.

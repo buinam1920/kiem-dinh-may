@@ -27,4 +27,5 @@ pw 255 255 255; ports; Snap pblind; st 'Windows khong bao'
 $S.Charged=$false; $S.IsLaptop=$false; $S.KindSure=$false; pw 1 8 60; ports; Snap punk; st 'chua ro loai may'; $S.IsDesktop=$true; st '  chon may ban'
 $S.IsDesktop=$false; $S.Swell=0; pw 255 255 255; ports; $S.IsLaptop=$true; $S.KindSure=$true; st 'chua ro may, khong doc duoc pin, sau do chon laptop'
 $S.IsLaptop=$false; $S.IsDesktop=$true; pw 1 8 60; ports; $S.IsDesktop=$false; $S.IsLaptop=$true; st 'bam nham may ban roi sua lai laptop'
+$S.IsLaptop=$true; $S.IsDesktop=$false; $S.KindSure=$true; $S.Swell=1; $S.C('ports').Extra.Clear(); foreach($c in $S.Checks){$c.Status='Pass'}; pw 1 8 70; ports; pw 1 0 69; Pump 2000; pw 1 0 68; Pump 2000; $v=$S.Judge(); "pin tut khi cam, da cham tot: $($v.Title) | $($v.Text)"; pw 1 8 68; Pump 2000; pw 1 8 69; Pump 2000; $v=$S.Judge(); "  nap lai: $($v.Title) | $($v.Text)"
 $w.Close()

@@ -227,7 +227,7 @@ namespace KiemDinh
         void SetBattery(Lv lv, string h)
         {
             var bt = S.C("battery"); bt.Status = lv; bt.Head = bt.Choice = h; bt.Detail = "Người dùng tự xem."; bt.Hint = ""; if (S.KindSure) return;
-            S.IsDesktop = lv == Lv.NA; S.IsLaptop = !S.IsDesktop; if (!S.IsDesktop) return; S.Specs.RemoveAll(r => r.K == "Pin"); bt.Extra.Clear();
+            S.IsDesktop = lv == Lv.NA; S.IsLaptop = !S.IsDesktop; if (!S.IsDesktop) return; S.Specs.RemoveAll(r => r.K == "Pin"); bt.Extra.Clear(); S.C("ports").Extra.Clear();
             var bd = S.C("body"); S.Swell = 0; if (bd.Choice.StartsWith("Pin phồng")) { bd.Status = Lv.None; bd.Choice = bd.Head = ""; }      // không có pin thì không thể phồng
         }
 
@@ -247,7 +247,9 @@ namespace KiemDinh
             }
             var act = Wr(Bt("Quét lại", async () => { await ScanNow(); Go(0); })); act.Margin = new Thickness(0, 16, 0, -10);
             if (sm.Status == Lv.None && !Util.IsAdmin()) act.Children.Insert(0, Wr(Bt("Mở lại bằng quyền Admin để đọc ổ cứng", Elevate)));
-            if (S.HiddenSoft) act.Children.Add(Wr(Bt("Máy này không có card đó, bỏ qua", () => { S.Dismiss(); SaveQuiet(); Go(0); }))); p.Children.Add(act);
+            if (S.HiddenSoft) act.Children.Add(Wr(Bt("Máy này không có card đó, bỏ qua", () => { S.Dismiss(); SaveQuiet(); Go(0); })));
+            var pass = S.ScanFindings.FirstOrDefault(q => q.Cat == "BIOS" && q.Level == Lv.Warn);
+            if (pass != null) act.Children.Add(Wr(Bt("Đã mở BIOS, không đòi mật khẩu", () => { pass.Level = Lv.Info; pass.Title = "Đã mở BIOS, không đòi mật khẩu"; pass.Detail = "Người dùng tự xem."; SaveQuiet(); Go(0); }))); p.Children.Add(act);
             if (!S.KindSure && bt.Done && bt.Choice == "")
             {
                 var k = new StackPanel(); k.Children.Add(T("Máy này là laptop hay máy bàn?", 17, null, true)); k.Children.Add(T("Windows khai là máy bàn nhưng lại thấy có pin. Máy bàn cắm bộ lưu điện cũng bị như vậy.", 15, Mut, false, 3, 10));

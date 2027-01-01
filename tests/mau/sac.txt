@@ -1,8 +1,8 @@
-ket 8% -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
+ket 8% -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[]
 len 9% -> tried=False charged=True hoi=[Bạn chưa cắm thử cổng USB nào. Vẫn chấm là tốt?] luu y=[]
-ngung nap lau -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
-70% rut cam khong nap -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
-70% dang nap, rut -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
+ngung nap lau -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[]
+70% rut cam khong nap -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[]
+70% dang nap, rut -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[]
   cam lai nap -> tried=False charged=True hoi=[Bạn chưa cắm thử cổng USB nào. Vẫn chấm là tốt?] luu y=[]
   rut lan nua van nho -> tried=False charged=True hoi=[Bạn chưa cắm thử cổng USB nào. Vẫn chấm là tốt?] luu y=[]
   cam lai khong nap, hoi ngay -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
@@ -12,5 +12,7 @@ mat tin hieu pin: Không rõ có cắm sạc không, pin ?% || Chưa đọc đư
 Windows khong bao -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
 chua ro loai may -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
   chon may ban -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[]
-chua ro may, khong doc duoc pin, sau do chon laptop -> tried=False charged=False hoi=[] luu y=[Chưa thử được sạc pin]
+chua ro may, khong doc duoc pin, sau do chon laptop -> tried=False charged=False hoi=[App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?] luu y=[Chưa thử được sạc pin]
 bam nham may ban roi sua lai laptop -> tried=False charged=False hoi=[] luu y=[Chưa thử được sạc pin]
+pin tut khi cam, da cham tot: Mua được nếu giảm giá | Đã kiểm tra đủ, không có lỗi nặng, nhưng có 1 điểm nên dùng để trả giá.
+  nap lai: Đạt, có thể mua | Đã kiểm tra đủ và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test.

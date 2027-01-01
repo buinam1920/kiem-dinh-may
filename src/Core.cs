@@ -51,27 +51,35 @@ namespace KiemDinh
         }
     }
 
-    // Theo dõi việc sạc ở trang Cổng. Chỉ tin khi Windows báo đang nạp (hoặc pin đã đầy): nhận nguồn mà pin không nạp thì chưa chứng minh được gì
+    // Theo dõi việc sạc ở trang Cổng, mỗi nhịp 1,5 giây. Mọi kết luận chỉ tính cho lượt cắm hiện tại: rút ra là làm lại từ đầu
     public class ChargeWatch
     {
-        bool bat; int low = -1, full = -1, idle; public bool Ok;      // Ok: của lượt cắm hiện tại, rút ra là phải chứng minh lại
+        bool off; int low = -1, peak = -1, idle;      // off: đã thấy rút sạc; peak: mức pin lúc ngừng nạp; idle: số nhịp cắm mà không nạp
         public bool Keep;      // máy không nên rút sạc: đừng khuyên xả pin
-        public bool Bad;      // pin thấp mà không nạp kéo dài vài nhịp (lúc vừa cắm Windows báo trễ thì chưa phải lỗi), hoặc cắm điện mà pin vẫn tụt
-        public bool Wait { get { return !Bad && idle > 0 && idle < 3; } }
-        public bool Lost { get { return Bad || idle >= 3 || idle > 0 && bat && !Ok; } }      // không còn được coi là đã thử sạc đạt
-        public bool Good;
+        public bool Ok;        // đã thấy pin nạp
+        public bool Full;      // pin gần đầy nên không nạp: bình thường, nhưng chưa chứng minh được sạc
+        public bool Wait;      // vừa cắm, Windows có thể báo trễ
+        public bool Bad;       // pin thấp mà không nạp, hoặc cắm điện mà pin vẫn tụt
+        public bool Good;      // đang nạp thật
+        public bool Pass { get { return Ok || off && Full; } }
+        public bool Lost { get { return Bad || off && idle > 0 && !Pass; } }
         public string Feed(int line, int flag, int pct)
         {
-            bool on = line == 1, fill = on && flag != 255 && (flag & 8) != 0, top = on && pct >= 95 && pct <= 100, dry = on && flag != 255 && !fill && pct < 50;
-            if (line == 0) { bat = true; Ok = false; low = -1; }
-            if (!on || fill || top) full = on && pct <= 100 ? pct : -1; else if (full < 0 && pct <= 100) full = pct;      // mức pin lúc ngừng nạp: tụt từ 2% là điện vào không đủ
-            bool drop = on && flag != 255 && !fill && !top && pct <= full - 2;
-            if (bat && (fill || top)) Ok = true;
-            if (fill && pct <= 100) { if (low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct; }
-            idle = dry || bat && on && flag != 255 && !fill && !Ok ? idle + 1 : 0; if (drop || idle >= 3) { Ok = false; low = -1; }
-            Bad = drop || dry && idle >= 3; Good = Ok && (fill || top);
-            return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (drop ? ". Đang cắm điện mà pin vẫn tụt: sạc yếu, sạc hỏng hoặc đầu cắm chập chờn" : Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
-                : fill ? ", đang nạp" : Wait ? ". Đang chờ pin nạp, đợi vài giây" : on && !top && Ok ? ". Lúc nãy pin có nạp, giờ tạm ngừng. Nhiều máy tự ngừng ở khoảng 80%" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp" + (Keep ? "" : ". Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc") : "") + (Good ? ". Sạc hoạt động đúng" : "");
+            string head = (line == 1 ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%";
+            Full = Wait = Bad = Good = false;
+            if (line == 0) { off = true; Ok = false; low = peak = -1; idle = 0; }
+            if (line != 1 || flag == 255 || pct > 100) return head;
+            if ((flag & 8) != 0)
+            {
+                idle = 0; peak = pct; if (off || low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct;
+                Good = Ok; return head + ", đang nạp" + (Ok ? ". Sạc hoạt động đúng" : "");
+            }
+            idle++; if (peak < 0 && idle >= 3) peak = pct;
+            bool drop = pct <= peak - 2; Full = !drop && pct >= 95; Bad = drop || pct < 50 && idle >= 3; if (Bad) { Ok = false; low = -1; }
+            Wait = !Bad && !Full && idle < 3 && (pct < 50 || off && !Ok);
+            return head + (drop ? ". Đang cắm điện mà pin vẫn tụt: sạc yếu, sạc hỏng hoặc đầu cắm chập chờn" : Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
+                : Wait ? ". Đang chờ pin nạp, đợi vài giây" : Full ? ". Có điện vào. Pin gần đầy nên không nạp thêm" : Ok ? ". Lúc nãy pin có nạp, giờ tạm ngừng. Nhiều máy tự ngừng ở khoảng 80%"
+                : ". Có điện vào nhưng pin chưa nạp" + (Keep ? "" : ". Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc"));
         }
     }
 
@@ -172,7 +180,7 @@ namespace KiemDinh
             var l = new List<Finding>();
             l.AddRange(Carry);
             l.AddRange(ScanFindings);
-            var port = C("ports"); if (NeedCharge && !Charged && !Desk && Swell != 2 && port.Done && port.Status != Lv.Fail) l.Add(new Finding(Lv.Info, "Sạc", "Chưa thử được sạc pin", "App chưa thấy pin nạp điện khi cắm sạc.") { Limit = true });
+            var port = C("ports"); if (NeedCharge && !Charged && !Desk && Swell != 2 && port.Done && port.Status != Lv.Fail && port.Extra.Count == 0) l.Add(new Finding(Lv.Info, "Sạc", "Chưa thử được sạc pin", "App chưa thấy pin nạp điện khi cắm sạc.") { Limit = true });
             const string stop = "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."; bool puff = C("body").Choice.StartsWith("Pin phồng");
             if (Swell == 2 && !puff) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", stop));
             foreach (var c in Checks)
@@ -220,8 +228,8 @@ namespace KiemDinh
             }
             else if (v.Warns > 0)
             {
-                v.Level = Lv.Warn; v.Title = "Mua được nếu giảm giá";
-                v.Text = all + (blind ? ", chưa thấy lỗi nặng nhưng CHƯA biết sức khỏe ổ cứng. Hãy tính sẵn tiền thay ổ. Có " : ", không có lỗi nặng, nhưng có ") + v.Warns + " điểm nên dùng để trả giá." + (f.Any(x => x.Cat == "BIOS") ? " Chưa trả tiền khi chưa rõ mật khẩu BIOS." : "");
+                bool pass = f.Any(x => x.Cat == "BIOS" && x.Level == Lv.Warn); v.Level = Lv.Warn; v.Title = pass ? "Khoan trả tiền" : "Mua được nếu giảm giá";
+                v.Text = all + (blind ? ", chưa thấy lỗi nặng nhưng CHƯA biết sức khỏe ổ cứng. Hãy tính sẵn tiền thay ổ. Có " : ", không có lỗi nặng, nhưng có ") + v.Warns + (pass ? " điểm cần chú ý. Phải rõ mật khẩu BIOS rồi mới trả tiền." : " điểm nên dùng để trả giá.");
             }
             else
             {
