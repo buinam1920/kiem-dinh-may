@@ -123,12 +123,13 @@ namespace KiemDinh
             var l = new List<Finding>();
             l.AddRange(Carry);
             l.AddRange(ScanFindings);
-            if (Swell == 2 && !C("body").Choice.StartsWith("Pin phồng")) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."));
+            const string stop = "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."; bool puff = C("body").Choice.StartsWith("Pin phồng");
+            if (Swell == 2 && !puff) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", stop));
             foreach (var c in Checks)
             {
                 if (c.Status == Lv.Fail || c.Status == Lv.Warn || c.Status == Lv.Pass)
                 {
-                    string d = c.Detail;
+                    string d = c.Key == "body" && puff ? stop : c.Detail;
                     if (c.Note.Trim() != "") d = (d == "" ? "" : d + " ") + "Ghi chú: " + c.Note.Trim();
                     string t = c.Head != "" ? c.Head : c.Name + (c.Status == Lv.Pass ? ": tốt" : c.Status == Lv.Warn ? ": có vấn đề nhẹ" : ": LỖI");
                     l.Add(new Finding(c.Status, c.Name, t, d));
@@ -174,6 +175,7 @@ namespace KiemDinh
                 v.Level = Lv.Pass; v.Title = "Đạt, có thể mua";
                 v.Text = "Đã kiểm tra đủ và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test.";
             }
+            if (Swell == 2) v.Text = "Pin phồng, có nguy cơ cháy nổ: ngừng sạc, tắt máy, không kiểm tra tiếp. " + v.Text;
             if (v.Level == Lv.Pass || v.Level == Lv.Warn) foreach (var q in f.Where(z => z.Limit).Select(z => z.Title).Distinct()) v.Text += " Lưu ý: " + q.Substring(0, 1).ToLower() + q.Substring(1) + ".";
             return v;
         }
@@ -250,7 +252,13 @@ namespace KiemDinh
         static string FileFor(string kind, string serial) { return Path.Combine(ReportsDir(), kind + "-" + System.Text.RegularExpressions.Regex.Replace(Id(serial), @"[^\w]+", "_") + ".txt"); }   // mỗi máy một file
         static string journal;
         static bool mine;      // chỉ xóa nhật ký do chính lần mở này tạo ra
-        static string Id(string serial) { return Environment.MachineName + "/" + serial; }
+        static string Id(string serial) { return Environment.MachineName + "/" + Known(serial); }
+        // serial mặc định của hãng main ("To be filled by O.E.M.", toàn số 0...) giống nhau ở nhiều máy nên coi như không có
+        public static string Known(string s)
+        {
+            s = (s ?? "").Trim(); var x = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
+            return s.Length < 4 || System.Text.RegularExpressions.Regex.IsMatch(s, @"filled|default|serial|O\.?E\.?M|^not |^none|unknown|invalid|^n/a|chassis|^(.)\1*$|^0?123456789?0?$", x) ? "" : s;
+        }
         static void Write(string path, string text)
         {
             using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 4096, FileOptions.WriteThrough))
@@ -268,26 +276,24 @@ namespace KiemDinh
             try
             {
                 // Vừa khởi động lại Windows có khi chưa cho đọc serial. Cùng tên máy mà một bên trống serial thì chỉ là "có thể": báo nhẹ, không sửa file
-                Func<string, bool> ours = f => { string id = File.ReadAllLines(f).FirstOrDefault() ?? "", me = Id(""); return id == Id(serial) || id == me || serial == "" && id.StartsWith(me); };
+                Func<string, bool> ours = f => { string id = File.ReadAllLines(f).FirstOrDefault() ?? "", me = Id(""); return id == Id(serial) || id == me || Known(serial) == "" && id.StartsWith(me); };
+                Func<string[], bool> late = z => DateTime.UtcNow - TimeSpan.FromMilliseconds(Native.GetTickCount64()) > new DateTime(long.Parse(z[2]), DateTimeKind.Utc);      // máy đã khởi động lại sau khi bắt đầu bài test
                 if (!mine) foreach (var f in Directory.GetFiles(ReportsDir(), "dang-test-*.txt"))
                     try
                     {
-                        if (!ours(f)) continue;
-                        var j = File.ReadAllText(f).Split('\n'); string to = Path.Combine(ReportsDir(), "sap-may-" + Path.GetFileName(f).Substring(10));
-                        if (j.Length >= 3)
-                        {
-                            bool reboot = DateTime.UtcNow - TimeSpan.FromMilliseconds(Native.GetTickCount64()) > new DateTime(long.Parse(j[2]), DateTimeKind.Utc);
-                            if (reboot || !File.Exists(to)) Write(to, j[0] + "\n" + j[1] + "\n" + j[2] + "\n" + (reboot ? "1" : "0"));
-                        }
+                        var j = File.ReadAllText(f).Split('\n'); if (j[0] != Id(serial)) continue;      // của máy khác, hoặc chưa chắc: để nguyên file
+                        string to = Path.Combine(ReportsDir(), "sap-may-" + Path.GetFileName(f).Substring(10));
+                        if (j.Length >= 3) { bool reboot = late(j); if (reboot || !File.Exists(to)) Write(to, j[0] + "\n" + j[1] + "\n" + j[2] + "\n" + (reboot ? "1" : "0")); }
                         File.Delete(f);
                     }
                     catch { }
-                foreach (var f in Directory.GetFiles(ReportsDir(), "sap-may-*.txt"))
+                foreach (var f in Directory.GetFiles(ReportsDir(), "*.txt").Where(z => Path.GetFileName(z).StartsWith("sap-may-") || Path.GetFileName(z).StartsWith("dang-test-") && !(mine && z == journal)))
                     try
                     {
-                        if (skip.Contains(f) || !ours(f)) continue;
-                        var l = File.ReadAllText(f).Split('\n'); if (l.Length < 4) continue;
-                        string when = "Lúc " + new DateTime(long.Parse(l[2]), DateTimeKind.Utc).ToLocalTime().ToString("HH:mm dd/MM/yyyy") + ". "; bool down = l[3] == "1", sure = l[0] == Id(serial);
+                        if (!ours(f)) continue;
+                        var l = File.ReadAllText(f).Split('\n'); if (l.Length < 3) continue;
+                        string when = "Lúc " + new DateTime(long.Parse(l[2]), DateTimeKind.Utc).ToLocalTime().ToString("HH:mm dd/MM/yyyy") + ". "; bool down = l.Length > 3 ? l[3] == "1" : late(l), sure = l[0] == Id(serial) && Known(serial) != "";
+                        if (skip.Contains((sure ? "!" : "?") + f)) continue;      // bỏ qua lúc chưa chắc thì khi đã chắc vẫn phải báo
                         string why = down ? "Thường do nguồn yếu, quá nhiệt, hoặc lỗi main, card, RAM." : "Hãy chạy lại bài này cho chắc.";
                         shown.Add(!sure ? new Finding(Lv.Warn, down ? "Sập máy" : "Dừng đột ngột", "Có thể máy này từng " + (down ? "sập" : "bị đóng app đột ngột") + " khi đang chạy bài: " + l[1], when + "Trùng tên máy nhưng không đối chiếu được số serial. " + why)
                             : down ? new Finding(Lv.Fail, "Sập máy", "Máy tự tắt hoặc khởi động lại khi đang chạy bài: " + l[1], when + why)
@@ -300,7 +306,7 @@ namespace KiemDinh
             return shown;
         }
         // file chưa chắc của máy này thì chỉ bỏ qua trong lần mở này, không xóa: có thể là bằng chứng của máy khác
-        public static void CrashForget(IEnumerable<Finding> seen) { foreach (var f in seen) { skip.Add(f.Dev); if (!f.Soft) try { File.Delete(f.Dev); } catch { } } }
+        public static void CrashForget(Finding f) { skip.Add((f.Soft ? "?" : "!") + f.Dev); if (!f.Soft) try { File.Delete(f.Dev); } catch { } }
 
         public static bool OnBattery() { Native.POWER p; return Native.GetSystemPowerStatus(out p) && p.AC == 0; }
     }

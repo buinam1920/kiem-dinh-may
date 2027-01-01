@@ -116,6 +116,8 @@ namespace KiemDinh
                 case "scan": PageScan(); break; case "stress": PageStress(); break; case "screen": PageScreen(); break; case "keys": PageKeys(); break; case "touch": PageTouch(); break;
                 case "audio": PageAudio(); break; case "cam": PageCam(); break; case "ports": PagePorts(); break; case "body": PageBody(); break; default: PageDone(); break;
             }
+            if (S.Swell == 2 && Steps[i].Id != "stress")
+            { var w = new StackPanel(); w.Children.Add(T("Pin phồng: ngừng kiểm tra", 18, Red, true)); w.Children.Add(T("Rút sạc, tắt máy và không mua khi chưa thay pin. Nếu bấm nhầm, sửa lại ở trang Chạy tải.", 15, null, false, 4)); ((StackPanel)scroll.Content).Children.Insert(1, Box(w)); }
         }
 
         // ---------- mở đầu ----------
@@ -168,7 +170,7 @@ namespace KiemDinh
                 int at = s.ScanFindings.FindIndex(z => key(z) == key(q)); if (at < 0) s.ScanFindings.Add(q); else if (s.ScanFindings[at].Level < q.Level) s.ScanFindings[at] = q;
             }
             if (s.ScanFindings.Any(z => z.Cat == "Lịch sử lỗi" && (z.Level == Lv.Fail || z.Level == Lv.Warn))) s.ScanFindings.RemoveAll(z => z.Cat == "Lịch sử lỗi" && z.Level == Lv.Pass);
-            foreach (var g in old.Gpus.Where(q => q.IsDiscrete && !s.Gpus.Any(w => w.Name == q.Name)))
+            foreach (var g in old.Gpus.Where(q => q.IsDiscrete && !s.Gpus.Any(w => w.Name == q.Name) && !s.ScanFindings.Any(z => z.Title.EndsWith("biến mất giữa chừng: " + q.Name))))
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + g.Name, "Lần quét trước có, lần này không thấy. Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.") { Keep = true });
             Func<Session, string> cfg = z => string.Join("|", z.Specs.Where(r => r.K != "Màn hình chính" && r.K != "Pin" && r.K != "Công suất card tối đa").Select(r => r.K + r.V).ToArray()); bool newCfg = cfg(old) != cfg(s);
             for (int i = 0; i < s.Checks.Count; i++)
@@ -196,7 +198,7 @@ namespace KiemDinh
         void SetBattery(Lv lv, string h)
         {
             var bt = S.C("battery"); bt.Status = lv; bt.Head = bt.Choice = h; bt.Detail = "Người dùng tự xem."; if (S.KindSure) return;
-            S.IsDesktop = lv == Lv.NA; S.IsLaptop = !S.IsDesktop; if (!S.IsDesktop) return;
+            S.IsDesktop = lv == Lv.NA; S.IsLaptop = !S.IsDesktop; if (!S.IsDesktop) return; S.Specs.RemoveAll(r => r.K == "Pin"); bt.Extra.Clear();
             var bd = S.C("body"); S.Swell = 0; if (bd.Choice.StartsWith("Pin phồng")) { bd.Status = Lv.None; bd.Choice = bd.Head = ""; }      // không có pin thì không thể phồng
         }
 
@@ -209,7 +211,11 @@ namespace KiemDinh
             bool own = bad.Any(q => q.Own), gap; var less = new[] { "CPU", "RAM", "Card|card đồ họa", "Ổ|ổ cứng" }.Where(k => !S.Specs.Any(r => r.K.StartsWith(k.Split('|')[0]))).Select(k => k.Split('|').Last()).ToArray(); gap = sm.Status == Lv.None || bt.Status == Lv.None || less.Length > 0 || !S.OwnOk; l.Children.Add(T(f > 0 ? "Có " + f + " lỗi nặng, không nên mua" : own ? "Chưa được trả tiền: cần xác minh chủ máy" : w > 0 ? "Có " + w + " điểm cần chú ý" : gap ? "Chưa thấy lỗi, nhưng còn mục chưa đọc được" : "Quét nhanh chưa thấy lỗi", 19, f > 0 || own ? Red : w > 0 ? Amb : gap ? Blue : Grn, true, 0, 4));
             foreach (var q in bad.OrderByDescending(q => q.Level == Lv.Pass || q.Level == Lv.NA ? 0 : q.Level == Lv.Info ? 1 : (int)q.Level + 2)) l.Children.Add(FindingRow(q.Level, q.Title, q.Detail)); p.Children.Add(Box(l));
             if (sm.Status == Lv.None && !Util.IsAdmin()) { var e = Hz(Bt("Mở lại bằng quyền Admin để đọc ổ cứng", Elevate)); e.Margin = new Thickness(0, 12, 0, 0); p.Children.Add(e); }
-            if (S.Carry.Count > 0) { var e = Hz(Bt(S.Carry.Any(z => z.Soft) ? "Không phải máy này, hoặc do tôi tự tắt máy" : "Lần đó do tôi tự tắt máy, bỏ qua", () => { Util.CrashForget(S.Carry); S.Carry.Clear(); Go(0); })); e.Margin = new Thickness(0, 12, 0, 0); p.Children.Add(e); }
+            foreach (var q in S.Carry.ToArray())      // mỗi lần sập xác nhận riêng, để không bỏ nhầm lần chắc chắn
+            {
+                var z = q; var k = new StackPanel(); k.Children.Add(T(z.Title, 16, null, true, 0, 10)); Action no = () => { Util.CrashForget(z); S.Carry.Remove(z); SaveQuiet(); Go(0); };
+                k.Children.Add(z.Soft ? Wr(Bt("Đúng là máy này", () => { z.Soft = false; if (z.Cat == "Sập máy") z.Level = Lv.Fail; z.Title = z.Title.Replace("Có thể máy này", "Máy này"); z.Detail = z.Detail.Replace("Trùng tên máy nhưng không đối chiếu được số serial.", "Bạn đã xác nhận đúng máy này."); SaveQuiet(); Go(0); }), Bt("Không phải máy này, hoặc do tôi tự tắt máy", no)) : Wr(Bt("Lần đó do tôi tự tắt máy, bỏ qua", no))); p.Children.Add(Box(k));
+            }
             var act = Wr(Bt("Quét lại", async () => { await ScanNow(); Go(0); })); act.Margin = new Thickness(0, 12, 0, 0);
             if (S.HiddenSoft) act.Children.Add(Wr(Bt("Máy này không có card đó, bỏ qua", () => { S.Dismiss(); SaveQuiet(); Go(0); }))); p.Children.Add(act);
             if (!S.KindSure && bt.Done && bt.Choice == "")
@@ -217,7 +223,7 @@ namespace KiemDinh
                 var k = new StackPanel(); k.Children.Add(T("Máy này là laptop hay máy bàn?", 16, null, true)); k.Children.Add(T("Windows khai là máy bàn nhưng lại thấy có pin. Máy bàn cắm bộ lưu điện cũng bị như vậy.", 15, Mut, false, 3, 10));
                 k.Children.Add(Wr(Bt("Laptop" + (S.IsLaptop ? " (đã chọn)" : ""), () => { S.IsLaptop = true; S.IsDesktop = false; SaveQuiet(); Go(0); }), Bt("Máy bàn, không có pin", () => { SetBattery(Lv.NA, "Máy bàn, không có pin"); SaveQuiet(); Go(0); }))); p.Children.Add(Box(k));
             }
-            if (bt.Status == Lv.None || bt.Choice != "")      // tự chấm thì vẫn sửa lại được nếu bấm nhầm
+            if (S.Swell != 2 && (bt.Status == Lv.None || bt.Choice != ""))      // tự chấm thì vẫn sửa lại được nếu bấm nhầm
             {
                 var k = new StackPanel(); k.Children.Add(T("Tự kiểm pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu.", 15, Mut, false, 3, 10)); Action<Lv, string> set = (lv, h) => { SetBattery(lv, h); Go(0); };
                 k.Children.Add(Wr(Bt("Pin ổn", () => set(Lv.Pass, "Pin ổn")), Bt("Tụt nhanh", () => set(Lv.Warn, "Pin yếu, tụt nhanh")), Bt("Laptop mất pin", () => set(Lv.Warn, "Laptop không có pin")))); if (!S.KindSure || S.Desk) ((WrapPanel)k.Children[2]).Children.Add(Wr(Bt("Máy bàn, không có pin", () => set(Lv.NA, "Máy bàn, không có pin")))); p.Children.Add(Box(k));
@@ -245,8 +251,8 @@ namespace KiemDinh
                 var b = Bt(s, () =>
                 {
                     if (lv == Lv.Pass && did != null && !did() && MessageBox.Show(miss != null ? miss() : "Bạn chưa thử xong mục này trong app. Vẫn chấm là tốt?", "Kiểm Định Máy", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-                    if (key == "body") { if (s.StartsWith("Pin phồng")) S.Swell = 2; else if (c.Choice.StartsWith("Pin phồng")) S.Swell = 1; }
-                    c.Status = lv; c.Choice = s; c.Head = lv == Lv.Pass || lv == Lv.NA ? "" : c.Name + ": " + s.Substring(0, 1).ToLower() + s.Substring(1); paint(); Nav(); Foot(true); SaveQuiet();
+                    int was = S.Swell; if (key == "body") { if (s.StartsWith("Pin phồng")) S.Swell = 2; else if (c.Choice.StartsWith("Pin phồng")) S.Swell = 1; }
+                    c.Status = lv; c.Choice = s; c.Head = lv == Lv.Pass || lv == Lv.NA ? "" : c.Name + ": " + s.Substring(0, 1).ToLower() + s.Substring(1); paint(); Nav(); Foot(true); SaveQuiet(); if (was != S.Swell && Math.Max(was, S.Swell) == 2) { Go(cur); return; }
                     if (lv == Lv.Warn || lv == Lv.Fail) note.Focus(); else if (key != "match") { int at = cur; var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }; t.Tick += (o, e) => { t.Stop(); if (cur == at) Go(cur + 1); }; t.Start(); }
                 }); b.Margin = new Thickness(0, 0, 10, 10); bs.Add(Tuple.Create(b, lv)); w.Children.Add(b);
             }
@@ -275,9 +281,9 @@ namespace KiemDinh
             if (S.Swell == 2 || S.AskSwell)
             {
                 // an toàn trước đã: không làm nóng máy có pin phồng
-                top.Children.Clear(); Action<int> sw = z => { S.Swell = z; var bd = S.C("body"); if (z == 1 && bd.Choice.StartsWith("Pin phồng")) { bd.Status = Lv.None; bd.Choice = bd.Head = ""; } SaveQuiet(); Go(cur); };
+                Button act2 = null; top.Children.Clear(); Action<int> sw = z => { S.Swell = z; var bd = S.C("body"); if (z == 1 && bd.Choice.StartsWith("Pin phồng")) { bd.Status = Lv.None; bd.Choice = bd.Head = ""; } SaveQuiet(); Go(cur); };
                 if (S.Swell == 0) { top.Children.Add(T("Trước tiên: pin có bị phồng không?", 18, null, true)); top.Children.Add(T("Đặt máy lên mặt phẳng và nhìn ngang. Đáy bị cong, touchpad hoặc bàn phím bị đội lên, nắp không khép kín là pin phồng.", 15, Mut, false, 4, 12)); var sb = Wr(Bt("Không phồng", () => sw(1), true), Bt("Có phồng", () => sw(2))); if (!S.KindSure) sb.Children.Add(Wr(Bt("Máy bàn, không có pin", () => { SetBattery(Lv.NA, "Máy bàn, không có pin"); SaveQuiet(); Go(cur); }))); top.Children.Add(sb); }
-                else { top.Children.Add(T("Pin phồng: không chạy tải", 18, Red, true)); top.Children.Add(T("Chạy nóng có thể gây cháy. Rút sạc, tắt máy và không mua khi chưa thay pin.", 15, null, false, 4, 12)); top.Children.Add(Wr(Bt("Tôi bấm nhầm, pin không phồng", () => sw(1)))); }
+                else { if (!S.KindSure) act2 = Bt("Máy bàn, không có pin", () => { SetBattery(Lv.NA, "Máy bàn, không có pin"); SaveQuiet(); Go(cur); }); top.Children.Add(T("Pin phồng: không chạy tải", 18, Red, true)); top.Children.Add(T("Chạy nóng có thể gây cháy. Rút sạc, tắt máy và không mua khi chưa thay pin.", 15, null, false, 4, 12)); var wr = Wr(Bt("Tôi bấm nhầm, pin không phồng", () => sw(1))); if (act2 != null) wr.Children.Add(Wr(act2)); top.Children.Add(wr); }
                 foreach (var g in rows.Children.OfType<Grid>()) foreach (var b in g.Children.OfType<Button>()) b.IsEnabled = false;
             }
             p.Children.Add(Box(top)); p.Children.Add(Box(rows)); meanwhile = new StackPanel(); meanwhile.Children.Add(T("Trong lúc chờ, xem ngoại hình máy", 17, null, true, 0, 6)); meanwhile.Children.Add(BodyList()); var mb = Box(meanwhile); mb.Visibility = Visibility.Collapsed; p.Children.Add(mb); Extras(p);

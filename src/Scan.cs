@@ -92,14 +92,21 @@ namespace KiemDinh
             string t = "";
             if (d.Count > 0) types.TryGetValue((int)N(d[0], "SMBIOSMemoryType"), out t);
             double sp = d.Count == 0 ? 0 : d.Min(a => N(a, "ConfiguredClockSpeed"));
-            if (total == 0) { var m = new Native.MEMORYSTATUSEX(); Native.GlobalMemoryStatusEx(m); total = m.total; }
-            s.Specs.Add(new Row("RAM", Util.GB(total) + (string.IsNullOrEmpty(t) ? "" : " " + t) + (sp > 0 ? " " + sp + " MT/s" : "") + (d.Count == 0 ? ", không đọc được số thanh" : ", " + d.Count + " thanh / " + slots + " khe")));
+            var m = new Native.MEMORYSTATUSEX(); Native.GlobalMemoryStatusEx(m); var lost = total > 0 && m.total > 0 ? RamLost(total, m.total, d.Min(a => N(a, "Capacity"))) : null; if (total == 0) total = m.total; if (lost != null) s.ScanFindings.Add(lost);
+            s.Specs.Add(new Row("RAM", Util.GB(total) + (string.IsNullOrEmpty(t) ? "" : " " + t) + (sp > 0 ? " " + sp + " MT/s" : "") + (d.Count == 0 ? ", không đọc được số thanh" : ", " + d.Count + " thanh / " + slots + " khe") + (lost == null ? "" : " (Windows chỉ dùng được " + Util.GB(m.total) + ")")));
             foreach (var a in d)
                 s.Raw.Add(new Row("RAM " + S(a, "DeviceLocator"), Util.GB(N(a, "Capacity")) + " " + S(a, "ConfiguredClockSpeed") + " MT/s " + S(a, "Manufacturer") + " " + S(a, "PartNumber")));
             if (d.Count == 1 && slots >= 2)
                 s.ScanFindings.Add(new Finding(Lv.Warn, "RAM", "Chỉ lắp 1 thanh RAM", "Máy chơi game sẽ chậm hơn khi lắp 2 thanh. Tính thêm tiền một thanh RAM khi trả giá."));
             if (d.Select(a => S(a, "PartNumber")).Distinct().Count() > 1)
                 s.ScanFindings.Add(new Finding(Lv.Info, "RAM", "Các thanh RAM khác loại nhau", "Thường là đã nâng cấp. Bài test RAM sẽ cho biết chúng có chạy ổn cùng nhau không."));
+        }
+
+        // Thiếu gần trọn một thanh: thanh, khe hoặc kênh RAM không chạy. Thiếu ít hơn là phần bình thường dành cho card tích hợp
+        public static Finding RamLost(double total, double usable, double stick)
+        {
+            if (stick <= 0 || total - usable < stick * 0.9) return null;
+            return new Finding(Lv.Warn, "RAM", "Windows chỉ dùng được " + Util.GB(usable) + " trong " + Util.GB(total) + " RAM", "Một thanh RAM, khe cắm hoặc main có thể đã hỏng; đôi khi do cài đặt BIOS. Yêu cầu người bán sửa cho nhận đủ rồi hãy mua.") { Keep = true };
         }
 
         static void GpuInfo(Session s)
@@ -346,10 +353,10 @@ namespace KiemDinh
                 bool nv = id.Contains("VEN_10DE"), amd = id.Contains("VEN_1002"); if (!nv && !amd && !id.Contains("VEN_8086")) continue; bool arc = Arc(id); if (n == "") n = (nv ? "NVIDIA" : amd ? "AMD" : "Intel") + " chưa rõ tên";      // thiếu driver thì Windows có thể không có tên
                 bool dead = c != 0 || n.Contains("Basic Display") || (nv || amd) && !ad.Any(a => a.Vendor == (nv ? 0x10DEu : 0x1002u)); if (!dead) continue;
                 string why = c == 22 ? "Card đang bị tắt trong Device Manager." : "Card chưa có driver hoặc driver lỗi" + (c == 0 ? "." : " (mã " + c + ").");
-                // Ryzen kèm card rời đang chạy tốt: phần AMD không dùng được chỉ là card tích hợp
-                bool minor = !nv && !arc && (!amd || disc && !Discrete(n));
+                // có card rời đang chạy tốt thì card tích hợp không dùng được chỉ là chuyện nhỏ (Intel còn có thể khai thêm một thiết bị phụ)
+                bool minor = !nv && !arc && (amd ? disc && !Discrete(n) : disc || ad.Any(a => a.Vendor == 0x8086));
                 if (c == 43 && !minor) { s.ScanFindings.Add(new Finding(Lv.Fail, "Card đồ họa", "Card đồ họa báo lỗi 43: " + n, "Windows đã ngắt card vì nó báo hỏng.") { Dev = part[1].Substring(0, 17).ToUpperInvariant() }); s.HiddenGpu = n; }
-                else if (minor) s.ScanFindings.Add(new Finding(Lv.Info, "Card đồ họa", "Card tích hợp không hoạt động: " + n, why));
+                else if (minor) s.ScanFindings.Add(new Finding(Lv.Info, "Card đồ họa", "Card tích hợp không hoạt động: " + n, why) { Limit = disc });
                 else Hide(s, n, why);
             }
             // Card từng chạy trong máy nhưng giờ không thấy (tắt ở chế độ tiết kiệm, tháo ra, hoặc chết hẳn)
@@ -363,7 +370,7 @@ namespace KiemDinh
                                     {
                                         var hw = r == null ? null : r.GetValue("HardwareID") as string[]; if (hw == null || !hw.Any(h => h.Contains("&CC_03"))) continue;
                                         string n = (r.GetValue("DeviceDesc") ?? k).ToString(); n = n.Substring(n.LastIndexOf(';') + 1).Trim(); if (n == "") n = k.Substring(0, 17); if (amd && !Discrete(n)) break;
-                                        if (s.IsLaptop && !disc) { if (s.HiddenGpu == "") s.HiddenSoft = true; Hide(s, n, "Máy từng chạy card này nhưng giờ không thấy. Tắt chế độ tiết kiệm (Eco, iGPU only) trong phần mềm của hãng."); s.ScanFindings[s.ScanFindings.Count - 1].Soft = true; }
+                                        if (!s.Desk && !disc) { if (s.HiddenGpu == "") s.HiddenSoft = true; Hide(s, n, "Máy từng chạy card này nhưng giờ không thấy. Tắt chế độ tiết kiệm (Eco, iGPU only) trong phần mềm của hãng."); s.ScanFindings[s.ScanFindings.Count - 1].Soft = true; }
                                         else s.ScanFindings.Add(new Finding(Lv.Info, "Card đồ họa", "Máy từng có card khác: " + n, "Hỏi người bán vì sao đổi card."));
                                         seen.Add(k.Substring(0, 17)); break;
                                     }

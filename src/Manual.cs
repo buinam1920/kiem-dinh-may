@@ -138,18 +138,18 @@ namespace KiemDinh
         void PageCam()
         {
             var p = Page("Webcam", "Nhớ mở nắp che camera nếu có."); bool opened = false; var l = new StackPanel(); var t = T("Đang tìm webcam...", 15, null, true, 0, 10); l.Children.Add(t);
-            l.Children.Add(Wr(Bt("Mở camera", () => { opened = true; try { if (Registry.ClassesRoot.OpenSubKey("microsoft.windows.camera") == null) throw new Exception(); Process.Start(new ProcessStartInfo("microsoft.windows.camera:") { UseShellExecute = true }); } catch { CamWeb(); } }, true), Bt("Mở bằng trình duyệt", () => { opened = true; CamWeb(); }))); l.Children.Add(T("Nhìn xem hình có rõ, có sọc hay ám màu không. Đèn báo cạnh camera phải sáng.", 15, Mut, false, 4)); p.Children.Add(Box(l));
+            l.Children.Add(Wr(Bt("Mở camera", () => { try { if (Registry.ClassesRoot.OpenSubKey("microsoft.windows.camera") == null) throw new Exception(); Process.Start(new ProcessStartInfo("microsoft.windows.camera:") { UseShellExecute = true }); opened = true; } catch { opened |= CamWeb(); } }, true), Bt("Mở bằng trình duyệt", () => { opened |= CamWeb(); }))); l.Children.Add(T("Nhìn xem hình có rõ, có sọc hay ám màu không. Đèn báo cạnh camera phải sáng.", 15, Mut, false, 4)); p.Children.Add(Box(l));
             Task.Run(() => Scanner.Q("SELECT Name FROM Win32_PnPEntity WHERE PNPClass='Camera' OR PNPClass='Image'").Select(o => Scanner.S(o, "Name")).ToArray()).ContinueWith(r => Dispatcher.BeginInvoke((Action)(() => t.Text = r.IsFaulted || r.Result.Length == 0 ? "Windows không thấy webcam nào." : "Windows nhận: " + string.Join(", ", r.Result))));
             tried = () => opened; Judge(p, "cam", "Webcam thế nào?", "Tốt|p", "Mờ, nhiễu|w", "Không lên hình, cần sửa|w", "Máy không có webcam|n");
         }
-        void CamWeb()
+        bool CamWeb()
         {
             try
             {
                 string f = System.IO.Path.Combine(Util.ReportsDir(), "thu-camera.html"); File.WriteAllText(f, "<!doctype html><meta charset=utf-8><title>Thử camera</title><body style='font:18px Segoe UI;text-align:center'><p id=m>Bấm Cho phép khi trình duyệt hỏi.</p><video id=v autoplay playsinline muted style='max-width:95%'></video><script>navigator.mediaDevices.getUserMedia({video:true}).then(s=>{v.srcObject=s;m.textContent='Đóng trang này khi xem xong.'}).catch(e=>m.textContent='Không mở được camera: '+e.name)</script>", Encoding.UTF8);
-                Process.Start(new ProcessStartInfo(f) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); return true;
             }
-            catch (Exception e) { MessageBox.Show("Không mở được trình duyệt: " + e.Message, "Kiểm Định Máy"); }
+            catch (Exception e) { MessageBox.Show("Không mở được trình duyệt: " + e.Message, "Kiểm Định Máy"); return false; }
         }
 
         // ---------- Cổng, sạc, mạng ----------
@@ -166,7 +166,7 @@ namespace KiemDinh
         void PagePorts()
         {
             var p = Page("Cổng, sạc và mạng", "Cắm chuột hoặc một USB khác vào từng cổng, app tự đếm. Đừng rút USB đang chứa app này."); var l = new StackPanel(); var usb = T("Đang xem các cổng USB...", 15, null, true); var list = T("", 14, Mut, false, 2); l.Children.Add(T("USB", 17, null, true, 0, 4)); l.Children.Add(usb); l.Children.Add(list); p.Children.Add(Box(l)); TextBlock pow = null;
-            Native.POWER pw; bool hasBat = Native.GetSystemPowerStatus(out pw) && (pw.Flag & 128) == 0; if (hasBat) { l = new StackPanel(); l.Children.Add(T("Sạc", 17, null, true, 0, 4)); pow = T("", 15, null, true); l.Children.Add(pow); l.Children.Add(T("Rút sạc ra rồi cắm lại. Lay nhẹ đầu sạc xem có chập chờn không.", 14, Mut, false, 2)); p.Children.Add(Box(l)); }
+            Native.POWER pw; bool hasBat = !S.Desk && S.Swell != 2 && Native.GetSystemPowerStatus(out pw) && (pw.Flag & 128) == 0; if (hasBat) { l = new StackPanel(); l.Children.Add(T("Sạc", 17, null, true, 0, 4)); pow = T("", 15, null, true); l.Children.Add(pow); l.Children.Add(T("Rút sạc ra rồi cắm lại. Lay nhẹ đầu sạc xem có chập chờn không.", 14, Mut, false, 2)); p.Children.Add(Box(l)); }
             l = new StackPanel(); l.Children.Add(T("Mạng", 17, null, true, 0, 4)); var net = T("Đang xem Wi-Fi, Bluetooth...", 15); l.Children.Add(net); p.Children.Add(Box(l)); l = new StackPanel(); l.Children.Add(T("Tự thử thêm", 17, null, true, 0, 4)); l.Children.Add(Bullets("HDMI/DisplayPort: cắm màn rời hoặc tivi nếu có.", "Jack tai nghe, khe thẻ nhớ, cổng mạng LAN.", "Wi-Fi: kết nối thử bằng 4G phát từ điện thoại.")); p.Children.Add(Box(l));
             bool stop = false, sawAc = false, sawBat = false, loading = false; var seen = new Dictionary<string, string>(); HashSet<string> first = null; var tm = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
             EventHandler tick = async (s, e) =>
