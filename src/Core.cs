@@ -60,13 +60,14 @@ namespace KiemDinh
         public bool Full;      // pin gần đầy nên không nạp: bình thường, nhưng chưa chứng minh được sạc
         public bool Wait;      // vừa cắm, Windows có thể báo trễ
         public bool Bad;       // pin thấp mà không nạp, hoặc cắm điện mà pin vẫn tụt
+        public bool Sure;      // Bad đủ chắc để đưa vào kết luận: pin tụt, hoặc thấp mà khoảng 10 giây vẫn không nạp
         public bool Good;      // đang nạp thật
         public bool Pass { get { return Ok || off && Full; } }
         public bool Lost { get { return Bad || off && idle > 0 && !Pass; } }
         public string Feed(int line, int flag, int pct)
         {
             string head = (line == 1 ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%";
-            Full = Wait = Bad = Good = false;
+            Full = Wait = Bad = Sure = Good = false;
             if (line == 0) { off = true; Ok = false; low = peak = -1; idle = 0; }
             if (line != 1 || flag == 255 || pct > 100) return head;
             if ((flag & 8) != 0)
@@ -75,7 +76,7 @@ namespace KiemDinh
                 Good = Ok; return head + ", đang nạp" + (Ok ? ". Sạc hoạt động đúng" : "");
             }
             idle++; if (peak < 0 && idle >= 3) peak = pct;
-            bool drop = pct <= peak - 2; Full = !drop && pct >= 95; Bad = drop || pct < 50 && idle >= 3; if (Bad) { Ok = false; low = -1; }
+            bool drop = pct <= peak - 2; Full = !drop && pct >= 95; Bad = drop || pct < 50 && idle >= 3; Sure = drop || Bad && idle >= 7; if (Bad) { Ok = false; low = -1; }
             Wait = !Bad && !Full && idle < 3 && (pct < 50 || off && !Ok);
             return head + (drop ? ". Đang cắm điện mà pin vẫn tụt: sạc yếu, sạc hỏng hoặc đầu cắm chập chờn" : Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
                 : Wait ? ". Đang chờ pin nạp, đợi vài giây" : Full ? ". Có điện vào. Pin gần đầy nên không nạp thêm" : Ok ? ". Lúc nãy pin có nạp, giờ tạm ngừng. Nhiều máy tự ngừng ở khoảng 80%"
@@ -180,7 +181,7 @@ namespace KiemDinh
             var l = new List<Finding>();
             l.AddRange(Carry);
             l.AddRange(ScanFindings);
-            var port = C("ports"); if (NeedCharge && !Charged && !Desk && Swell != 2 && port.Done && port.Status != Lv.Fail && port.Extra.Count == 0) l.Add(new Finding(Lv.Info, "Sạc", "Chưa thử được sạc pin", "App chưa thấy pin nạp điện khi cắm sạc.") { Limit = true });
+            var port = C("ports"); if (NeedCharge && !Charged && !Desk && Swell != 2 && port.Done && port.Status != Lv.Fail && port.Extra.Count == 0) l.Add(new Finding(Lv.Info, "Sạc", "Chưa thử được sạc pin", "App chưa thấy % pin tăng khi cắm sạc, hoặc chưa thử rút ra cắm lại.") { Limit = true });
             const string stop = "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."; bool puff = C("body").Choice.StartsWith("Pin phồng");
             if (Swell == 2 && !puff) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", stop));
             foreach (var c in Checks)
@@ -193,7 +194,7 @@ namespace KiemDinh
                     l.Add(new Finding(c.Status, c.Name, t, d));
                 }
                 if (c.Past != "" && c.Status != Lv.Fail) l.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần chạy trước", c.Past + " Lỗi lúc có lúc không vẫn là lỗi phần cứng."));
-                l.AddRange(c.Extra);
+                if (Swell != 2 || c.Key != "ports") l.AddRange(c.Extra);      // pin phồng: không khuyên thử sạc nữa
             }
             return l;
         }

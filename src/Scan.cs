@@ -47,7 +47,7 @@ namespace KiemDinh
                 s.Model = model; s.Title = (man + " " + model).Trim();
                 s.Serial = bios == null ? "" : S(bios, "SerialNumber");
                 // 1 = đang đặt; nhiều máy không báo (2, 3) nên chỉ tin đúng số này
-                if (cs != null && S(cs, "AdminPasswordStatus") == "1") s.ScanFindings.Add(new Finding(Lv.Warn, "BIOS", "Windows báo máy có mật khẩu BIOS", "Nhờ người bán khởi động lại và mở BIOS để xem, nên làm trước khi kiểm tiếp. Nếu đòi mật khẩu thì phải xóa trước khi trả tiền, không thì có thể không cài lại được Windows."));
+                if (cs != null && S(cs, "AdminPasswordStatus") == "1") s.ScanFindings.Add(new Finding(Lv.Warn, "BIOS", "Windows báo máy có mật khẩu BIOS", "Nhờ người bán khởi động lại, mở BIOS, vào mục Security xem dòng Admin hoặc Supervisor Password, nên làm trước khi kiểm tiếp. Dòng đó phải ghi Not Set hoặc Disabled, chỉ mở được BIOS là chưa đủ. Nếu còn mật khẩu thì phải xóa trước khi trả tiền, không thì có thể không cài lại được Windows."));
                 foreach (var e in Q("SELECT ChassisTypes FROM Win32_SystemEnclosure"))
                 {
                     var ct = e["ChassisTypes"] as ushort[];

@@ -178,7 +178,7 @@ namespace KiemDinh
                     hint.Text = cw.Wait ? "Cứ để sạc cắm yên." : n == "" ? "Rút sạc ra rồi cắm lại. Lay nhẹ đầu sạc xem có chập chờn không." : n + (q.Pct >= 95 || q.Flag == 255 || cw.Ok ? "" : " Cứ cắm sạc vài phút, % pin phải tăng.");
                     if (cw.Pass) S.Charged = true; else if (cw.Lost) S.Charged = false; pow.Foreground = cw.Bad ? Red : cw.Good ? Grn : Ink;
                     var bad = S.C("ports").Extra;      // lỗi sạc đã thấy thì phải vào kết luận, chỉ gỡ khi thấy pin nạp lại
-                    if (cw.Bad && bad.Count == 0) { bad.Add(new Finding(Lv.Warn, "Sạc", "Cắm sạc mà pin không nạp hoặc vẫn tụt", "App đã thấy lúc kiểm. Thử sạc khác, tính tiền thay sạc hoặc pin.")); Nav(); } else if (cw.Ok && bad.Count > 0) { bad.Clear(); Nav(); }
+                    if (cw.Sure && bad.Count == 0) { bad.Add(new Finding(Lv.Warn, "Sạc", "Cắm sạc mà pin không nạp hoặc vẫn tụt", "App đã thấy lúc kiểm. Thử sạc khác, tính tiền thay sạc hoặc pin.")); Nav(); } else if (cw.Ok && bad.Count > 0) { bad.Clear(); Nav(); }
                 }
                 if (loading) return; loading = true; var d = await Task.Run(() => UsbNow()); loading = false; if (stop) return; if (d == null) { if (first == null) usb.Text = "Không tự đếm được cổng trên máy này. Hãy cắm chuột vào từng cổng và xem nó có chạy không."; return; } if (first == null) first = new HashSet<string>(d.Values.Select(v => v.Split('|')[0]));
                 foreach (var v in d.Values) { var f = v.Split('|'); if (!first.Contains(f[0])) seen[f[0]] = f[1]; } foreach (var g in first.ToList()) if (!d.Values.Any(v => v.Split('|')[0] == g)) first.Remove(g);
@@ -190,7 +190,7 @@ namespace KiemDinh
                 return "Wi-Fi: " + (w.Count == 0 ? "không thấy" : w[0].Description + (w[0].OperationalStatus == OperationalStatus.Up ? ", đang kết nối" : ", chưa kết nối")) + "\nBluetooth: " + (bt ? "có" : "không thấy hoặc đang tắt");
             }).ContinueWith(r => Dispatcher.BeginInvoke((Action)(() => net.Text = r.IsFaulted ? "Không đọc được, hãy tự thử kết nối." : r.Result))); 
             tried = () => seen.Count > 0 && (!need || S.Charged);
-            if (need) lack = () => S.Charged ? "Bạn chưa cắm thử cổng USB nào. Vẫn chấm là tốt?" : "App chưa thấy pin nạp điện. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?";
+            if (need) lack = () => S.Charged ? "Bạn chưa cắm thử cổng USB nào. Vẫn chấm là tốt?" : "App chưa thấy % pin tăng, hoặc chưa thử rút sạc ra cắm lại. Khi cắm sạc, % pin có tăng không? Vẫn chấm là tốt?";
             Judge(p, "ports", "Cổng, sạc, mạng thế nào?", "Tốt|p", "Một cổng lỏng hoặc lỗi|w", "Wi-Fi lỗi, cần sửa|w", "Không nhận sạc|f");
         }
 

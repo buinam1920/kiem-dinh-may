@@ -18,7 +18,7 @@ function st($ten){ $tr=$T.GetField('tried',$bf).GetValue($w); $l=$T.GetField('la
 pw 1 0 8; ports; Snap p8; st 'ket 8%'
 pw 1 8 8; Pump 2500; pw 1 8 9; Pump 2500; Snap p9; st 'len 9%'
 pw 1 0 9; Pump 6500; st 'ngung nap lau'
-$S.Charged=$false; pw 1 0 70; ports; pw 0 0 70; Pump 2500; pw 1 0 70; Pump 6500; Snap p70; st '70% rut cam khong nap'
+$S.Charged=$false; $S.C('ports').Extra.Clear(); pw 1 0 70; ports; pw 0 0 70; Pump 2500; pw 1 0 70; Pump 6500; Snap p70; st '70% rut cam khong nap'
 $S.Charged=$false; pw 1 8 70; ports; pw 0 0 70; Pump 2500; st '70% dang nap, rut'; pw 1 8 70; Pump 2500; st '  cam lai nap'; pw 0 0 70; Pump 2500; st '  rut lan nua van nho'; pw 1 0 70; Pump 1700; st '  cam lai khong nap, hoi ngay'; Pump 5300; st '  cam lai khong nap'
 function chu($r){ $q=New-Object Collections.Queue; $q.Enqueue($r); while($q.Count){ $e=$q.Dequeue(); if($e -is [Windows.Controls.TextBlock] -and $e.Text -match 'pin'){$e.Text}; for($i=0;$i -lt [Windows.Media.VisualTreeHelper]::GetChildrenCount($e);$i++){$q.Enqueue([Windows.Media.VisualTreeHelper]::GetChild($e,$i))} } }
 $S.Best=2; pw 1 0 70; ports; 'pin gan chet: ' + ((chu $T.GetField('scroll',$bf).GetValue($w)) -join ' || '); $S.Best=-1
@@ -28,4 +28,5 @@ $S.Charged=$false; $S.IsLaptop=$false; $S.KindSure=$false; pw 1 8 60; ports; Sna
 $S.IsDesktop=$false; $S.Swell=0; pw 255 255 255; ports; $S.IsLaptop=$true; $S.KindSure=$true; st 'chua ro may, khong doc duoc pin, sau do chon laptop'
 $S.IsLaptop=$false; $S.IsDesktop=$true; pw 1 8 60; ports; $S.IsDesktop=$false; $S.IsLaptop=$true; st 'bam nham may ban roi sua lai laptop'
 $S.IsLaptop=$true; $S.IsDesktop=$false; $S.KindSure=$true; $S.Swell=1; $S.C('ports').Extra.Clear(); foreach($c in $S.Checks){$c.Status='Pass'}; pw 1 8 70; ports; pw 1 0 69; Pump 2000; pw 1 0 68; Pump 2000; $v=$S.Judge(); "pin tut khi cam, da cham tot: $($v.Title) | $($v.Text)"; pw 1 8 68; Pump 2000; pw 1 8 69; Pump 2000; $v=$S.Judge(); "  nap lai: $($v.Title) | $($v.Text)"
+$S.C('ports').Extra.Clear(); pw 0 0 30; ports; pw 1 0 30; Pump 5300; "30% cam chua nap, 5 giay: luu loi=$($S.C('ports').Extra.Count)"; Pump 6500; "  12 giay: luu loi=$($S.C('ports').Extra.Count)"; $S.Swell=2; "  pin phong: con khuyen thu sac=$(@($S.AllFindings() | ? { $_.Cat -eq 'Sạc' }).Count)"
 $w.Close()

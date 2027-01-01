@@ -189,7 +189,7 @@ $a=xb "<Battery>$D<FullChargeCapacity>1000</FullChargeCapacity></Battery>"; $b=x
 $z=xb "<Battery></Battery>"; $a=xb "<Battery>$D<FullChargeCapacity>47500</FullChargeCapacity></Battery>"; & $doCarry $a $z; shb '95% roi powercfg loi' $z
 
 "---- vong 21"
-function cw($t,$steps){ $k=New-Object KiemDinh.ChargeWatch; $o=''; foreach($q in $steps){ $o=$k.Feed($q[0],$q[1],$q[2]) }; "$t -> " + (('Ok','Full','Wait','Bad','Good','Pass','Lost' | ? { $k.$_ }) -join ' ') }
+function cw($t,$steps){ $k=New-Object KiemDinh.ChargeWatch; $o=''; foreach($q in $steps){ $o=$k.Feed($q[0],$q[1],$q[2]) }; "$t -> " + (('Ok','Full','Wait','Bad','Sure','Good','Pass','Lost' | ? { $k.$_ }) -join ' ') }
 cw 'pin 8% ket, khong nap' @(@(1,0,8),@(1,0,8),@(1,0,8)); cw 'pin 8% dang nap, chua tang' @(@(1,8,8),@(1,8,8)); cw 'pin 8 len 9%' @(@(1,8,8),@(1,8,9))
 cw 'rut roi cam, nap' @(@(1,8,45),@(0,0,45),@(1,8,45)); cw 'rut roi cam, 45% khong nap' @(@(0,0,45),@(1,0,45)); cw '80% gioi han sac, rut cam' @(@(1,0,80),@(0,0,80),@(1,0,80)); cw 'chi cam, 80%' @(@(1,0,80),@(1,0,80)); cw 'vua cam chua nap roi nap' @(@(0,0,40),@(1,0,40),@(1,8,40)); cw 'khong ro' @(,@(255,255,255)); cw 'tuot tu tang gia' @(@(1,8,50),@(0,0,48),@(1,8,48))
 
@@ -206,7 +206,7 @@ cw '70% dang nap, rut, cam lai khong nap' @(@(1,8,70),@(0,0,70),@(1,0,70)); cw '
 $k=New-Object KiemDinh.ChargeWatch; $k.Keep=$true; 'pin gan chet 70% khong nap: ' + $k.Feed(1,0,70)
 
 "---- vong 25"
-cw '  3 nhip' @(@(0,0,45),@(1,0,45),@(1,0,45),@(1,0,45)); cw 'dang nap roi khung 1 nhip' @(@(1,8,30),@(1,8,31),@(1,0,31))
+cw '  3 nhip' @(@(0,0,45),@(1,0,45),@(1,0,45),@(1,0,45)); cw '  7 nhip' @(@(0,0,45),@(1,0,45),@(1,0,45),@(1,0,45),@(1,0,45),@(1,0,45),@(1,0,45),@(1,0,45))
 
 "---- vong 26"
 cw 'sac tot roi ngung, pin tut 70 con 68' @(@(0,0,70),@(1,8,70),@(1,0,69),@(1,0,68)); cw '  moi tut 1%' @(@(0,0,70),@(1,8,70),@(1,0,69)); cw '  nap lai' @(@(0,0,70),@(1,8,70),@(1,0,69),@(1,0,68),@(1,8,68)); cw 'khong nap, tut dan' @(@(1,0,70),@(1,0,69),@(1,0,68))

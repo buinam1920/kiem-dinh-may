@@ -325,3 +325,15 @@ Round 27 scores were Opus 9.6 (có), GPT 9.4 (không, two P1), Gemini 9.7 (có).
 - Charge test cases print states instead of full sentences; one duplicate removed.
 `Carry` was not touched. Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin, a 4 GB machine, a machine with a BIOS password.
 Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.
+
+# Round 29
+Round 28 scores were Opus 9.6 (có), GPT 9.4 (không, one P1), Gemini 9.7 (có). Changes:
+- BIOS password: the buyer is told to open the Security page and look for Admin or Supervisor Password showing Not Set or Disabled; opening the BIOS alone is not enough. The button that clears the warning says the same.
+- A charging fault below 50% turns red after 3 ticks as before, but goes into the verdict only after 7 ticks (about 10 s). A 2% fall is stored at once.
+- With a swollen battery, a stored charging fault no longer adds "try another charger" advice.
+- When charging was not proven, the text says the app has not seen the level rise or that replugging was not tried, instead of claiming it saw no charging.
+- Verdict page heading is "Cần chú ý" when the verdict is "Khoan trả tiền". In the report, a check marked good by hand that also has a stored warning no longer prints "Tốt".
+- The 70% charge test starts from a clean state; one duplicate case removed; cases added for the 7-tick delay and the swollen battery.
+Open, for the user to decide: with a write-protected USB, reports fall back to the TEMP folder of the inspected PC, which the home page says. Known and listed in docs/TIEP-TUC.md. Recorded for real-hardware testing, not patched: a level that falls while Windows still says "charging" and then rises 1%.
+`Carry` was not touched. Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin, a 4 GB machine, a machine with a BIOS password.
+Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.

@@ -249,7 +249,7 @@ namespace KiemDinh
             if (sm.Status == Lv.None && !Util.IsAdmin()) act.Children.Insert(0, Wr(Bt("Mở lại bằng quyền Admin để đọc ổ cứng", Elevate)));
             if (S.HiddenSoft) act.Children.Add(Wr(Bt("Máy này không có card đó, bỏ qua", () => { S.Dismiss(); SaveQuiet(); Go(0); })));
             var pass = S.ScanFindings.FirstOrDefault(q => q.Cat == "BIOS" && q.Level == Lv.Warn);
-            if (pass != null) act.Children.Add(Wr(Bt("Đã mở BIOS, không đòi mật khẩu", () => { pass.Level = Lv.Info; pass.Title = "Đã mở BIOS, không đòi mật khẩu"; pass.Detail = "Người dùng tự xem."; SaveQuiet(); Go(0); }))); p.Children.Add(act);
+            if (pass != null) act.Children.Add(Wr(Bt("Đã xem BIOS: Admin Password ghi Not Set", () => { pass.Level = Lv.Info; pass.Title = "Đã xem BIOS, không đặt mật khẩu Admin"; pass.Detail = "Người dùng tự xem."; SaveQuiet(); Go(0); }))); p.Children.Add(act);
             if (!S.KindSure && bt.Done && bt.Choice == "")
             {
                 var k = new StackPanel(); k.Children.Add(T("Máy này là laptop hay máy bàn?", 17, null, true)); k.Children.Add(T("Windows khai là máy bàn nhưng lại thấy có pin. Máy bàn cắm bộ lưu điện cũng bị như vậy.", 15, Mut, false, 3, 10));
@@ -366,7 +366,7 @@ namespace KiemDinh
         {
             var v = S.Judge(); var p = Page("Kết luận", ""); var l = new StackPanel(); l.Children.Add(T(v.Title, 30, Col(v.Level), true)); l.Children.Add(T(v.Text, 16, null, false, 4)); var bx = Tone(Box(l), v.Level); bx.BorderThickness = new Thickness(2); p.Children.Add(bx);
             var bad = S.AllFindings().Where(f => f.Level == Lv.Fail || f.Level == Lv.Warn).OrderByDescending(f => f.Level).ToList();
-            if (bad.Count > 0) { l = new StackPanel(); l.Children.Add(T(v.Level == Lv.Fail ? "Lý do" : "Dùng để trả giá", 17, null, true, 0, 4)); foreach (var f in bad) l.Children.Add(FindingRow(f.Level, f.Title, f.Detail)); p.Children.Add(Box(l)); }
+            if (bad.Count > 0) { l = new StackPanel(); l.Children.Add(T(v.Level == Lv.Fail ? "Lý do" : v.Title == "Khoan trả tiền" ? "Cần chú ý" : "Dùng để trả giá", 17, null, true, 0, 4)); foreach (var f in bad) l.Children.Add(FindingRow(f.Level, f.Title, f.Detail)); p.Children.Add(Box(l)); }
             if (v.Missing.Count > 0)
             {
                 l = new StackPanel(); l.Children.Add(T("Chưa kiểm tra", 17, null, true, 0, 8)); var w = new WrapPanel();

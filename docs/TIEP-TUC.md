@@ -50,6 +50,13 @@ Máy dùng để viết app (Intel HD 620, không pin, không quyền Admin) kh�
 | 25 | 9.6 có | 9.4 không | 9.7 có |
 | 26 | 9.6 có | 9.4 không | 9.7 có |
 | 27 | 9.6 có | 9.4 không | 9.7 có |
+| 28 | 9.6 có | 9.4 không | 9.7 có |
+
+## Cần để ý khi thử pin thật
+- Pin tụt dần trong khi Windows vẫn báo "đang nạp", rồi nhích lên 1%: app có thể hiện xanh nhầm. Chỉ sửa nếu gặp thật.
+
+## Chờ người dùng quyết định
+- USB bị khóa ghi: app lưu báo cáo tạm vào thư mục TEMP của máy đang kiểm và có báo ở trang đầu. Việc này lệch quy tắc "không ghi vào ổ của máy được kiểm". Bỏ đi thì sẽ không lưu được báo cáo trong trường hợp đó.
 
 ## Đã cân nhắc và không làm
 - Báo BitLocker: người mua thường cài lại Windows.
