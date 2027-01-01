@@ -328,19 +328,22 @@ namespace KiemDinh
             catch { c.Status = Lv.None; c.Head = "Không đọc được độ chai pin"; c.Hint = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không rồi tự chấm."; }
             finally { try { File.Delete(f); } catch { } }
         }
+        public const string DeadBat = "Pin có thể đã chết";      // không được bảo người dùng rút sạc: máy tắt ngay
         public static void BatteryXml(Session s, XDocument doc)
         {
             var c = s.C("battery"); Lv worst = Lv.Pass; var txt = new List<string>(); double low = 100; int read = 0, dead = 0;
             var bats = doc.Descendants().Where(e => e.Name.LocalName == "Battery" && e.Parent != null && e.Parent.Name.LocalName == "Batteries").ToList();
-            if (bats.Count == 0) throw new Exception("no battery");
+            if (bats.Count == 0) throw new Exception("no battery"); s.Bats = bats.Count;
             foreach (var b in bats)
             {
-                Func<string, double> n = k => { var e = b.Elements().FirstOrDefault(z => z.Name.LocalName == k); double r; return e != null && double.TryParse(e.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out r) ? r : 0; };
-                double des = n("DesignCapacity"), full = n("FullChargeCapacity"), cyc = n("CycleCount");
-                if (des <= 0 || full <= 0) { if (des > 0) dead++; continue; } read++;
+                Func<string, double> n = k => { var e = b.Elements().FirstOrDefault(z => z.Name.LocalName == k); double r; return e != null && double.TryParse(e.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out r) ? r : -1; };      // -1: không có số liệu, khác với pin báo đúng số 0
+                double des = n("DesignCapacity"), full = n("FullChargeCapacity"), cyc = Math.Max(0, n("CycleCount"));
+                if (des <= 0 || full <= 0) { if (des > 0 && full == 0) dead++; continue; } read++;
                 double pct = Math.Min(100, Math.Round(full / des * 100)); low = Math.Min(low, pct); if (pct < 78) worst = Lv.Warn;
                 txt.Add("Còn giữ được " + Math.Round(full / 1000) + " / " + Math.Round(des / 1000) + " Wh" + (cyc > 0 ? ", " + cyc + " lần sạc." : ".") + (full >= des && cyc == 0 ? " Số liệu như pin mới tinh, có thể pin không tự báo đúng." : "")); if (full >= des && cyc == 0) c.Hint = "Rút sạc dùng thử 5 phút cho chắc.";
             }
+            const string zero = "Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá.";
+            if (read == 0 && dead > 0) { c.Status = Lv.Warn; c.Head = DeadBat; c.Detail = zero + " Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay."; return; }
             if (read == 0) throw new Exception("no capacity");
             s.Specs.Add(new Row("Pin", "còn " + low + "% so với lúc mới"));
             c.Status = worst; c.Head = (low < 60 ? "Pin chai nặng, còn " : worst == Lv.Warn ? "Pin đã chai, còn " : "Pin tốt, còn ") + low + "%";
@@ -350,7 +353,7 @@ namespace KiemDinh
             c.Detail += " Mới đọc được " + read + "/" + bats.Count + " viên pin."; c.Hint = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không.";
             if (worst == Lv.Pass) { c.Status = Lv.None; c.Head = "Chưa đọc được hết các viên pin"; }
             // nằm trong Extra để người dùng chấm "Pin ổn" thì kết luận vẫn nhắc: viên tốt có thể gánh thay viên hỏng
-            if (dead > 0) c.Extra.Add(new Finding(Lv.Warn, "Pin", "Một viên pin có thể đã chết", "Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá."));
+            if (dead > 0) c.Extra.Add(new Finding(Lv.Warn, "Pin", "Một viên pin có thể đã chết", zero));
             else c.Extra.Add(new Finding(Lv.Info, "Pin", "Còn " + (bats.Count - read) + " viên pin chưa đọc được", "Windows không báo dung lượng. Pin còn lại vẫn chạy được nên dùng thử vài phút chưa chắc thấy lỗi.") { Limit = true });
         }
 

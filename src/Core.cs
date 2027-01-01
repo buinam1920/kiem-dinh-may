@@ -34,7 +34,7 @@ namespace KiemDinh
         // mức hiển thị: đã từng lỗi thì không bao giờ hiện xanh
         public Lv Shown { get { return Past != "" || Extra.Any(f => f.Level == Lv.Fail) ? Lv.Fail : Status == Lv.Pass && Extra.Any(f => f.Level == Lv.Warn) ? Lv.Warn : Status; } }
         // pin: số liệu Windows đẹp nhưng có cảnh báo khác thì không được khẳng định "Pin tốt"
-        public string Title { get { return Past != "" && Status == Lv.Pass ? "Lần này chưa thấy lỗi" : Shown == Lv.Warn ? Head.Replace("Pin tốt, còn", "Windows báo pin còn").Replace("Ổ cứng khỏe", "Các chỉ số khác của ổ bình thường") : Head; } }
+        public string Title { get { return Past != "" && Status == Lv.Pass ? "Lần này chưa thấy lỗi" : Shown == Lv.Warn ? Head.Replace("Pin tốt, còn", "Windows báo pin còn").Replace("Pin ổn", "Dùng thử pin ổn").Replace("Ổ cứng khỏe", "Các chỉ số khác của ổ bình thường") : Head; } }
         public bool Done { get { return Status != Lv.None; } }
         // cảnh báo đã đo được ở lần chạy trước: chạy lại không được làm nó biến mất
         public List<Finding> Aged()
@@ -100,6 +100,7 @@ namespace KiemDinh
             Dismissed = HiddenGpu; HiddenGpu = ""; HiddenSoft = false;
             foreach (var f in ScanFindings.Where(q => q.Soft)) { f.Level = Lv.Info; f.Title = f.Title.Replace("Chưa thể test card", "Có dấu vết card cũ"); f.Detail = "Bạn đã xác nhận máy này không có card đó."; }
         }
+        public int Bats;               // số viên pin Windows thấy
         public string Late = "";       // card rời hiện ra sau khi quét: phải quét lại mới được test tiếp
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
 

@@ -231,13 +231,13 @@ namespace KiemDinh
                 if (x.Cancel)
                 {
                     if (r.Err > 0) { txt.Add(d.Model + ": " + r.Err + " lỗi đọc trước khi bấm Dừng."); worst = Lv.Fail; }
-                    else if (r.Slow > 2 || since > 10) slow.Add(new Finding(Lv.Warn, "Ổ cứng", "Ổ đọc chậm bất thường: " + d.Model, since > 10 ? "Một lệnh đọc treo hơn 10 giây trước khi bấm Dừng." : r.Slow + " chỗ đọc rất chậm trước khi bấm Dừng."));
+                    else if (r.Slow > 2 || Math.Max(since, r.Max) > 10) slow.Add(new Finding(Lv.Warn, "Ổ cứng", "Ổ đọc chậm bất thường: " + d.Model, Math.Max(since, r.Max) > 10 ? "Một lệnh đọc treo hơn 10 giây trước khi bấm Dừng." : r.Slow + " chỗ đọc rất chậm trước khi bấm Dừng."));
                     break;
                 }
                 if (r.Err == 0 && (r.Denied || r.Bytes == 0)) { txt.Add(d.Model + ": Windows không cho đọc trực tiếp."); skipped = true; continue; }
                 double mbs = r.Busy > 0 ? r.Counted / r.Busy / 1e6 : 0, min = d.Bus == 8 ? 0 : d.Bus == 17 ? 300 : d.Media == 4 ? 100 : d.Media == 3 ? 25 : 0;
-                txt.Add(d.Model + ": đọc " + Math.Round(r.Bytes / 1e9, 1) + " GB, khoảng " + Math.Round(mbs) + " MB/s" + (mbs < min ? " (chậm bất thường)" : "") + ", " + r.Err + " lỗi" + (r.Slow > 0 ? ", " + r.Slow + " chỗ đọc rất chậm" : "") + ".");
-                if (r.Err > 0) worst = Lv.Fail; else if (r.Slow > 2 || mbs < min) slow.Add(new Finding(Lv.Warn, "Ổ cứng", "Ổ đọc chậm bất thường: " + d.Model, txt.Last()));
+                txt.Add(d.Model + ": đọc " + Math.Round(r.Bytes / 1e9, 1) + " GB, khoảng " + Math.Round(mbs) + " MB/s" + (mbs < min ? " (chậm bất thường)" : "") + ", " + r.Err + " lỗi" + (r.Slow > 0 ? ", " + r.Slow + " chỗ đọc rất chậm" : "") + (r.Max > 10 ? ", có lúc treo " + Math.Round(r.Max) + " giây" : "") + ".");
+                if (r.Err > 0) worst = Lv.Fail; else if (r.Slow > 2 || r.Max > 10 || mbs < min) slow.Add(new Finding(Lv.Warn, "Ổ cứng", "Ổ đọc chậm bất thường: " + d.Model, txt.Last()));
             }
             if (x.Cancel && worst != Lv.Fail) { if (slow.Count == 0) return null; skipped = true; txt.Insert(0, "Đã dừng giữa chừng."); }
             var all = new Outcome(skipped && worst != Lv.Fail ? Lv.None : worst, string.Join(" ", txt.ToArray())); all.Extra.AddRange(slow); return all;
@@ -245,7 +245,7 @@ namespace KiemDinh
 
         class Reader
         {
-            public DiskInfo Disk; public double Sec, Time, Busy; public int Seed, Err, Slow; public long Bytes, Counted, Calls; public bool Denied; public volatile bool Cancel;
+            public DiskInfo Disk; public double Sec, Time, Busy, Max; public int Seed, Err, Slow; public long Bytes, Counted, Calls; public bool Denied; public volatile bool Cancel;
             public void Run()
             {
                 const int BUF = 4 << 20; IntPtr buf = Native.VirtualAlloc(IntPtr.Zero, (UIntPtr)BUF, 0x3000, 4); if (buf == IntPtr.Zero) return;
@@ -263,7 +263,7 @@ namespace KiemDinh
                             {
                                 int got = 0; var t = Stopwatch.StartNew();
                                 bool ok = Native.SetFilePointerEx(h, pos + (long)i * BUF, IntPtr.Zero, 0) && Native.ReadFile(h, buf, BUF, out got, IntPtr.Zero); int e = ok ? 0 : Marshal.GetLastWin32Error();
-                                double dt = t.Elapsed.TotalSeconds; Calls++; Time = sw.Elapsed.TotalSeconds;
+                                double dt = t.Elapsed.TotalSeconds; Max = Math.Max(Max, dt); Calls++; Time = sw.Elapsed.TotalSeconds;
                                 if (e == 5 || e == 87 || e == 1 || e == 50) { Denied = true; return; }      // bị từ chối, không phải ổ hỏng
                                 if (!ok || got == 0) { Err++; break; }
                                 if (dt > 1.5) Slow++; Bytes += got; if (i > 0) { Busy += dt; Counted += got; }

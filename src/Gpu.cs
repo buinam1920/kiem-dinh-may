@@ -58,16 +58,17 @@ namespace KiemDinh
         uint h; Process smi; volatile bool end; readonly Thread th; readonly bool isNv;
         public double Temp = -1, Watt = -1, MaxTemp = -1, MaxWatt = -1;
         readonly EventHandler quit;
-        public GpuSensor(GpuAdapter a, bool onlyNv)
+        public GpuSensor(GpuAdapter a, List<GpuAdapter> all)
         {
+            bool onlyNv = all.Count(z => z.Vendor == 0x10DE) == 1; var at = a.Slot.Split('.'); string bus = at.Length < 3 ? "" : int.Parse(at[0]).ToString("X2") + ":" + int.Parse(at[1]).ToString("X2") + "." + at[2];      // hai card trùng tên chỉ khác khe PCI
             try { var o = new OpenLuid { Lo = a.LuidLo, Hi = a.LuidHi }; if (D3DKMTOpenAdapterFromLuid(ref o) == 0) h = o.H; } catch { }
             isNv = a.Vendor == 0x10DE;
-            string p = isNv ? NvSmi.Path() : null;
+            string p = isNv && (bus != "" || all.Count(z => z.Name == a.Name) == 1) ? NvSmi.Path() : null;
             if (p != null)
                 try
                 {
                     smi = new Process { StartInfo = new ProcessStartInfo(p, "--query-gpu=name,temperature.gpu,power.draw,pci.bus_id --format=csv,noheader,nounits -l 1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true } };
-                    string want = a.Name.Replace("NVIDIA ", ""); var at = a.Slot.Split('.'); string bus = at.Length < 3 ? "" : int.Parse(at[0]).ToString("X2") + ":" + int.Parse(at[1]).ToString("X2") + "." + at[2];      // hai card trùng tên chỉ khác khe PCI
+                    string want = a.Name.Replace("NVIDIA ", "");
                     smi.OutputDataReceived += (s, e) =>
                     {
                         if (e.Data == null) return; var c = e.Data.Split(','); if (c.Length < 4 || !onlyNv && (bus != "" ? !c[3].Trim().ToUpperInvariant().EndsWith(":" + bus) : c[0].Replace("NVIDIA ", "").Trim() != want)) return;
@@ -420,7 +421,7 @@ namespace KiemDinh
                 double share = use.Count == 1 ? 1 : disc.Count > 0 && disc.Count < use.Count ? (g.IsDiscrete ? 0.8 / disc.Count : 0.2 / (use.Count - disc.Count)) : 1.0 / use.Count;
                 double hot = -1; var sub = new Ctx { Inject = x.Inject }; Outcome o = null; Stress.CpuLoad cpu = null; Stress.CpuClock clk = null;
                 using (var tick = new Timer(_ => { sub.Cancel = x.Cancel; x.Set(off + share * sub.Progress, (use.Count > 1 ? g.Name + ": " : "") + sub.Live); }, null, 0, 200))
-                using (var sen = new GpuSensor(g, l.Count(z => z.Vendor == 0x10DE) == 1))
+                using (var sen = new GpuSensor(g, l))
                 {
                     try
                     {
@@ -436,7 +437,7 @@ namespace KiemDinh
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
                 // card tích hợp nằm chung chip với CPU, chạy 90-95°C khi tải nặng vẫn là bình thường
-                else if (cpu != null && !cpu.Full && o != null && o.Status == Lv.Pass) { o.Status = Lv.None; o.Detail = Stress.CpuLoad.Busy; }
+                else if (cpu != null && !cpu.Full && o != null && o.Status == Lv.Pass) { o.Status = Lv.None; o.Detail = Stress.CpuLoad.Busy; o.Extra.RemoveAll(f => f.Cat == "Nhiệt độ"); }
                 if (hot >= (g.IsDiscrete ? 87 : 97)) all.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(hot) + "°C", g.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
                 if (o == null)      // bấm Dừng không được xóa lỗi đã thấy
                 {
