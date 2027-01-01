@@ -113,13 +113,17 @@ namespace KiemDinh
         public static Outcome Cpu(Ctx x, int sec)
         {
             x.Set(0, "Chuẩn bị");
-            var c = new CpuLoad(); var r = new Rate(); c.Start(x.Inject); var sw = Stopwatch.StartNew(); var clk = new CpuClock();
+            var c = new CpuLoad(); var r = new Rate(); CpuClock clk = null;
+            try
+            {
+            c.Start(x.Inject); var sw = Stopwatch.StartNew(); clk = new CpuClock();
             while (sw.Elapsed.TotalSeconds < sec && !x.Cancel && c.Errors == 0)
             {
                 Thread.Sleep(250); r.Add(sw.Elapsed.TotalSeconds, c.Work);
                 x.Set(sw.Elapsed.TotalSeconds / sec, Environment.ProcessorCount + " luồng chạy hết công suất, " + c.Errors + " lỗi");
             }
-            c.Stop(); clk.Dispose();
+            }
+            finally { c.Stop(); if (clk != null) clk.Dispose(); }
             if (c.Errors > 0) return new Outcome(Lv.Fail, "CPU tính sai " + c.Errors + " lần. CPU, RAM hoặc main không ổn định.");
             if (x.Cancel) return null;
             int drop = r.DropPct();
@@ -193,7 +197,9 @@ namespace KiemDinh
                 }
                 if (errors > 0) return new Outcome(Lv.Fail, "RAM đọc sai " + errors + " ô nhớ. Một thanh RAM, khe cắm hoặc main bị lỗi.");
                 if (x.Cancel) return null;
-                return new Outcome(Lv.Pass, "Kiểm tra " + cover + " (phần còn lại Windows đang dùng), " + pass + " lượt, 0 lỗi." + (gb < ms.total / 1073741824.0 * 0.5 ? " Mới kiểm được ít: nên đóng bớt chương trình rồi chạy lại." : ""));
+                var ok = new Outcome(Lv.Pass, "Kiểm tra " + cover + " (phần còn lại Windows đang dùng), " + pass + " lượt, 0 lỗi."); int pct = (int)(gb * 1073741824.0 / ms.total * 100);
+                if (pct < 50 && x.Inject == "") ok.Extra.Add(new Finding(Lv.Warn, "RAM", "Mới kiểm được " + pct + "% RAM", "Đóng trình duyệt và các chương trình khác rồi chạy lại bài này."));
+                return ok;
             }
             finally { foreach (var p in blocks) Native.VirtualFree(p, UIntPtr.Zero, 0x8000); }
         }
@@ -216,7 +222,7 @@ namespace KiemDinh
                     if (x.Cancel && since > 2) break; if (since > 30) { r.Cancel = true; hung = true; break; }
                 }
                 if (hung) { txt.Add(d.Model + ": treo hơn 30 giây khi đọc, ổ hỏng."); worst = Lv.Fail; continue; }
-                if (x.Cancel) break;
+                if (x.Cancel) { if (r.Err > 0) { txt.Add(d.Model + ": " + r.Err + " lỗi đọc trước khi bấm Dừng."); worst = Lv.Fail; } break; }
                 if (r.Denied || r.Bytes == 0 && r.Err == 0) { txt.Add(d.Model + ": Windows không cho đọc trực tiếp."); skipped = true; continue; }
                 double mbs = r.Busy > 0 ? r.Counted / r.Busy / 1e6 : 0, min = d.Bus == 8 ? 0 : d.Bus == 17 ? 300 : d.Media == 4 ? 100 : d.Media == 3 ? 25 : 0;
                 txt.Add(d.Model + ": đọc " + Math.Round(r.Bytes / 1e9, 1) + " GB, khoảng " + Math.Round(mbs) + " MB/s" + (mbs < min ? " (chậm bất thường)" : "") + ", " + r.Err + " lỗi" + (r.Slow > 0 ? ", " + r.Slow + " chỗ đọc rất chậm" : "") + ".");

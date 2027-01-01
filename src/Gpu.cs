@@ -394,7 +394,7 @@ namespace KiemDinh
                     }
                     catch (GpuDead e) { o = new Outcome(Lv.Fail, g.Name + ": card bị treo giữa chừng (" + e.Message + ")."); }
                     catch (Exception e) { o = new Outcome(Lv.None, g.Name + ": không test được, " + e.Message + "."); }
-                    finally { if (cpu != null) { cpu.Stop(); clk.Dispose(); if (o != null && o.Status == Lv.Pass) clk.AddTo(o); } }
+                    finally { if (cpu != null) { cpu.Stop(); if (clk != null) clk.Dispose(); if (clk != null && o != null && o.Status == Lv.Pass) clk.AddTo(o); } }
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
                 if (o == null) { if (all.Status != Lv.Fail) return null; break; }      // bấm Dừng không được xóa lỗi đã thấy

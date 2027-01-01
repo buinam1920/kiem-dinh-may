@@ -14,6 +14,7 @@ namespace KiemDinh
     public class Finding
     {
         public Lv Level; public string Cat; public string Title; public string Detail;
+        public bool Soft;     // chỉ dựa vào dấu vết cũ trong Windows
         public bool Own;      // nguồn gốc chưa rõ: không phải thứ để trả giá
         public Finding(Lv l, string c, string t, string d) { Level = l; Cat = c; Title = t; Detail = d; }
     }
@@ -39,7 +40,7 @@ namespace KiemDinh
         public int Index; public string Model = ""; public ulong Size; public int Bus; public int Media; public int Health = -1; public System.Management.ManagementObject Wmi;
         // không phải ổ trong máy: USB, thẻ nhớ, ổ ảo
         public bool External { get { return Bus == 7 || Bus == 12 || Bus == 14 || Bus == 15; } }
-        public bool SmartOk; public string SmartText = "";
+        public bool SmartOk, NoWear; public double Wear = -1; public string SmartText = "";
         public string BusName
         {
             get
@@ -66,6 +67,12 @@ namespace KiemDinh
         public int Swell;              // pin phồng: 0 chưa xem, 1 không, 2 có
         public List<GpuAdapter> Gpus = new List<GpuAdapter>();
         public bool HiddenSoft;        // chỉ dựa vào dấu vết cũ, người dùng có thể bác bỏ
+        public string Dismissed = "";  // dấu vết card mà người dùng đã bác bỏ
+        public void Dismiss()
+        {
+            Dismissed = HiddenGpu; HiddenGpu = ""; HiddenSoft = false;
+            foreach (var f in ScanFindings.Where(q => q.Soft)) { f.Level = Lv.Info; f.Title = f.Title.Replace("Chưa thể test card", "Có dấu vết card cũ"); f.Detail = "Bạn đã xác nhận máy này không có card đó."; }
+        }
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
 
         public Session()
@@ -94,7 +101,7 @@ namespace KiemDinh
             var l = new List<Finding>();
             l.AddRange(Carry);
             l.AddRange(ScanFindings);
-            if (Swell == 2) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."));
+            if (Swell == 2 && !C("body").Choice.StartsWith("Pin phồng")) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."));
             foreach (var c in Checks)
             {
                 if (c.Status == Lv.Fail || c.Status == Lv.Warn || c.Status == Lv.Pass)

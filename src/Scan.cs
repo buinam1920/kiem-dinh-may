@@ -161,6 +161,11 @@ namespace KiemDinh
             {
                 s.Specs.Add(new Row(d.Bus == 8 ? "Ổ cứng (RAID/Optane)" : d.Media == 3 ? "Ổ HDD" : d.Media == 4 || d.Bus == 17 ? "Ổ SSD" : "Ổ cứng", d.Model + ", " + Math.Round(d.Size / 1e9) + " GB, " + d.BusName));
                 Lv r = Smart(d); if (!d.SmartOk) r = Counter(d);
+                else if (d.NoWear)
+                {
+                    // ổ không báo tuổi thọ: hỏi Windows; Wear = 0 có thể chỉ là "không biết" nên không tính
+                    string t = d.SmartText; Lv q = Counter(d); bool ok = q != Lv.None && d.Wear > 0; d.SmartText = ok ? t.Replace("không rõ tuổi thọ", "còn " + Math.Max(0, 100 - d.Wear) + "% tuổi thọ") : t; if (ok) { r = q; d.NoWear = false; }
+                }
                 bool known = r != Lv.None; if (d.Health == 2) { r = Lv.Fail; known = true; } else if (d.Health == 1 && r != Lv.Fail) r = Lv.Warn;
                 if (d.Health == 1 || d.Health == 2) d.SmartText = "Windows báo ổ có vấn đề. " + d.SmartText;
                 if (known) read++; if (r > worst) worst = r;
@@ -168,7 +173,7 @@ namespace KiemDinh
                 if (d.SmartText != "") s.Raw.Add(new Row("SMART " + d.Model, d.SmartText));
             }
             sm.Detail = string.Join(" ", notes.ToArray());
-            if (worst == Lv.Fail || read == inner.Count) { sm.Status = worst; sm.Head = worst == Lv.Pass ? "Ổ cứng khỏe" : worst == Lv.Warn ? "Ổ cứng đã hao mòn" : "Ổ cứng sắp hỏng"; return; }
+            if (worst == Lv.Fail || read == inner.Count) { sm.Status = worst; sm.Head = worst == Lv.Pass ? "Ổ cứng khỏe" : worst == Lv.Warn ? (inner.Any(d => d.NoWear) ? "Không rõ độ hao mòn của ổ SSD" : "Ổ cứng đã hao mòn") : "Ổ cứng sắp hỏng"; return; }
             sm.Head = read == 0 ? "Chưa đọc được sức khỏe ổ cứng" : "Chưa đọc được hết các ổ cứng";
             if (worst == Lv.Warn) sm.Extra.Add(new Finding(Lv.Warn, sm.Name, "Có ổ cứng đã hao mòn", sm.Detail));
             sm.Detail = (Util.IsAdmin() ? "Ổ này không cho đọc trực tiếp, thường do chế độ RAID. " : "Cần mở app bằng quyền Admin. ") + (read > 0 ? sm.Detail : "");
@@ -183,7 +188,7 @@ namespace KiemDinh
                 {
                     if (d.Media != 3 && o["Wear"] == null || o["ReadErrorsUncorrected"] == null) continue;      // thiếu chỉ số chính thì không kết luận
                     double wear = N(o, "Wear"), err = N(o, "ReadErrorsUncorrected") + N(o, "WriteErrorsUncorrected");
-                    d.SmartOk = true; d.SmartText = (d.Media == 3 ? "" : "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, ") + "chạy " + N(o, "PowerOnHours") + " giờ, " + err + " lỗi đọc ghi.";
+                    d.SmartOk = true; d.Wear = wear; d.SmartText = (d.Media == 3 ? "" : "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, ") + "chạy " + N(o, "PowerOnHours") + " giờ, " + err + " lỗi đọc ghi.";
                     return err > 0 ? Lv.Fail : wear >= 80 ? Lv.Warn : Lv.Pass;
                 }
             }
@@ -257,14 +262,16 @@ namespace KiemDinh
             }
             if (d.Media != 3 && d.Media != 4 && (v.ContainsKey(3) || v.ContainsKey(0x0A)) && life < 0) d.Media = 3;      // có chỉ số trục quay: là ổ HDD
             bool hdd = d.Media == 3;
-            // thiếu chỉ số quan trọng thì không được kết luận tốt
-            if (hdd ? !(v.ContainsKey(5) && v.ContainsKey(0xC5)) : !(v.ContainsKey(5) || life >= 0)) { d.SmartText = "ổ không đưa đủ chỉ số để kết luận."; return Lv.None; }
             Func<int, ulong> g = id => v.ContainsKey(id) ? v[id] : 0;
             ulong real = g(5) & 0xFFFFFFFF, pend = g(0xC5) & 0xFFFFFFFF, unc = g(0xC6) & 0xFFFFFFFF;
-            d.SmartOk = true;
-            d.SmartText = (hdd ? "" : life >= 0 ? "còn khoảng " + life + "% tuổi thọ, " : "không rõ tuổi thọ, ") + "chạy " + (g(9) & 0xFFFFFF) + " giờ, " + real + " sector đã thay, " + pend + " sector chờ thay, " + unc + " sector không đọc được.";
+            // dấu hiệu hỏng xét trước; không có dấu hiệu hỏng mà thiếu chỉ số chính thì không được kết luận tốt
+            bool bad = pend > 0 || unc > 0 || real > 0;
+            if (!bad && (hdd ? !(v.ContainsKey(5) && v.ContainsKey(0xC5)) : !(v.ContainsKey(5) || life >= 0))) { d.SmartText = "ổ không đưa đủ chỉ số để kết luận."; return Lv.None; }
+            d.SmartOk = true; d.NoWear = !hdd && life < 0 && !bad; var tx = new List<string>();
+            if (v.ContainsKey(5)) tx.Add(real + " sector đã thay"); if (v.ContainsKey(0xC5)) tx.Add(pend + " sector chờ thay"); if (v.ContainsKey(0xC6)) tx.Add(unc + " sector không đọc được");
+            d.SmartText = (hdd ? "" : life >= 0 ? "còn khoảng " + life + "% tuổi thọ, " : "không rõ tuổi thọ, ") + (v.ContainsKey(9) ? "chạy " + (g(9) & 0xFFFFFF) + " giờ, " : "") + string.Join(", ", tx.ToArray()) + ".";
             if (hdd && (pend > 0 || unc > 0 || real >= 50)) return Lv.Fail;
-            return real > 0 || pend > 0 || unc > 0 || (life >= 0 && life <= 20) ? Lv.Warn : Lv.Pass;
+            return bad || d.NoWear || (life >= 0 && life <= 20) ? Lv.Warn : Lv.Pass;
         }
 
         // ---------------- Pin ----------------
@@ -311,12 +318,12 @@ namespace KiemDinh
             foreach (var d in pci)
             {
                 var hw = d["HardwareID"] as string[]; if (hw == null || !hw.Any(h => h.Contains("&CC_03"))) continue;
-                string id = S(d, "DeviceID"), n = S(d, "Name"); int c = (int)N(d, "ConfigManagerErrorCode"); var part = id.Split('\\'); if (part.Length < 2 || part[1].Length < 17) continue; seen.Add(part[1].Substring(0, 17));
-                bool nv = id.Contains("VEN_10DE"), amd = id.Contains("VEN_1002"); if (!nv && !amd && !id.Contains("VEN_8086") || c == 45) continue;
+                string id = S(d, "DeviceID"), n = S(d, "Name"); int c = (int)N(d, "ConfigManagerErrorCode"); var part = id.Split('\\'); if (part.Length < 2 || part[1].Length < 17) continue; if (c == 45) continue; seen.Add(part[1].Substring(0, 17));      // mã 45: không còn cắm trong máy
+                bool nv = id.Contains("VEN_10DE"), amd = id.Contains("VEN_1002"); if (!nv && !amd && !id.Contains("VEN_8086")) continue; bool arc = Arc(id);
                 bool dead = c != 0 || n.Contains("Basic Display") || (nv || amd) && !ad.Any(a => a.Vendor == (nv ? 0x10DEu : 0x1002u)); if (!dead) continue;
                 string why = c == 22 ? "Card đang bị tắt trong Device Manager." : "Card chưa có driver hoặc driver lỗi" + (c == 0 ? "." : " (mã " + c + ").");
                 // Ryzen kèm card rời đang chạy tốt: phần AMD không dùng được chỉ là card tích hợp
-                bool minor = !nv && (!amd || disc && !Discrete(n));
+                bool minor = !nv && !arc && (!amd || disc && !Discrete(n));
                 if (c == 43 && !minor) { s.ScanFindings.Add(new Finding(Lv.Fail, "Card đồ họa", "Card đồ họa báo lỗi 43: " + n, "Windows đã ngắt card vì nó báo hỏng.")); s.HiddenGpu = n; }
                 else if (minor) s.ScanFindings.Add(new Finding(Lv.Info, "Card đồ họa", "Card tích hợp không hoạt động: " + n, why));
                 else Hide(s, n, why);
@@ -325,19 +332,21 @@ namespace KiemDinh
             using (var root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\PCI"))
                 if (root != null) foreach (var k in root.GetSubKeyNames())
                     {
-                        bool nv = k.StartsWith("VEN_10DE", StringComparison.OrdinalIgnoreCase), amd = k.StartsWith("VEN_1002", StringComparison.OrdinalIgnoreCase);
-                        if (!nv && !amd || k.Length < 17 || seen.Contains(k.Substring(0, 17)) || pci.Count == 0 && ad.Any(a => a.Vendor == (nv ? 0x10DEu : 0x1002u))) continue;
+                        bool nv = k.StartsWith("VEN_10DE", StringComparison.OrdinalIgnoreCase), amd = k.StartsWith("VEN_1002", StringComparison.OrdinalIgnoreCase); uint ven = nv ? 0x10DEu : amd ? 0x1002u : 0x8086u;
+                        if (!nv && !amd && !Arc(k) || k.Length < 17 || seen.Contains(k.Substring(0, 17)) || pci.Count == 0 && ad.Any(a => a.Vendor == ven)) continue;
                         using (var dev = root.OpenSubKey(k))
                             if (dev != null) foreach (var ins in dev.GetSubKeyNames()) using (var r = dev.OpenSubKey(ins))
                                     {
                                         var hw = r == null ? null : r.GetValue("HardwareID") as string[]; if (hw == null || !hw.Any(h => h.Contains("&CC_03"))) continue;
                                         string n = (r.GetValue("DeviceDesc") ?? k).ToString(); n = n.Substring(n.LastIndexOf(';') + 1); if (amd && !Discrete(n)) break;
-                                        if (s.IsLaptop && !disc) { if (s.HiddenGpu == "") s.HiddenSoft = true; Hide(s, n, "Máy từng chạy card này nhưng giờ không thấy. Tắt chế độ tiết kiệm (Eco, iGPU only) trong phần mềm của hãng."); }
+                                        if (s.IsLaptop && !disc) { if (s.HiddenGpu == "") s.HiddenSoft = true; Hide(s, n, "Máy từng chạy card này nhưng giờ không thấy. Tắt chế độ tiết kiệm (Eco, iGPU only) trong phần mềm của hãng."); s.ScanFindings[s.ScanFindings.Count - 1].Soft = true; }
                                         else s.ScanFindings.Add(new Finding(Lv.Info, "Card đồ họa", "Máy từng có card khác: " + n, "Hỏi người bán vì sao đổi card."));
                                         seen.Add(k.Substring(0, 17)); break;
                                     }
                     }
         }
+        // card rời Intel Arc A/B, phân biệt bằng mã thiết bị vì tên "Arc" cũng dùng cho card tích hợp
+        static bool Arc(string id) { return Regex.IsMatch(id, @"VEN_8086&DEV_(56[9ABC]|E2[012])", RegexOptions.IgnoreCase); }
         static bool Discrete(string n) { return Regex.IsMatch(n, @"\b(RX|R[579]|HD|Pro W?X?\d|XT)\b", RegexOptions.IgnoreCase); }
         static void Hide(Session s, string n, string why)
         { if (s.HiddenGpu == "") s.HiddenGpu = n; s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Chưa thể test card: " + n, why + " Yêu cầu người bán bật lên rồi bấm Quét lại.")); }

@@ -85,7 +85,11 @@ namespace KiemDinh
                 return Native.CallNextHookEx(hook, code, w, lp);
             };
             hook = Native.SetWindowsHookEx(13, proc, Native.GetModuleHandle(null), 0); if (hook == IntPtr.Zero) { st.Text = "App không bắt được phím trên máy này. Đừng kết luận phím liệt: mở Notepad gõ thử từng phím."; st.Foreground = Amb; }
-            l.Background = Brushes.Transparent; l.MouseLeftButtonDown += (s, e) => { Keyboard.ClearFocus(); scroll.Focus(); }; tried = () => caps.Values.Count(z => z.Hit) >= 50; leave = () => { Native.UnhookWindowsHookEx(hook); GC.KeepAlive(proc); };
+            l.Background = Brushes.Transparent; l.MouseLeftButtonDown += (s, e) => { Keyboard.ClearFocus(); scroll.Focus(); }; 
+            // phím số bên phải và vài phím phụ không phải máy nào cũng có: chỉ đòi cụm phím số khi đã thấy máy có
+            var pad = new HashSet<int> { 325, 309, 55, 74, 78, 71, 72, 73, 75, 76, 77, 79, 80, 81, 82, 83, 284 }; var opt = new HashSet<int> { 311, 338, 327, 335, 329, 337, 349, 285 };
+            Func<string[]> no = () => { bool has = pad.Any(z => caps[z].Hit); return caps.Where(z => !z.Value.Hit && !opt.Contains(z.Key) && (has || !pad.Contains(z.Key))).Select(z => z.Value.Name).ToArray(); };
+            tried = () => no().Length == 0; lack = () => { var q = no(); return q.Length > 30 ? "Bạn chưa thử hết bàn phím. Vẫn chấm là tốt?" : "Chưa nhận được phím: " + string.Join("  ", q) + "\n\nNếu máy có các phím này, hãy bấm thử lại, có thể chúng bị liệt. Vẫn chấm là tốt?"; }; leave = () => { Native.UnhookWindowsHookEx(hook); GC.KeepAlive(proc); };
             Judge(p, "keys", "Bàn phím thế nào?", "Tốt|p", "Vài phím khó bấm, mờ chữ|w", "Liệt hoặc kẹt phím, cần thay|w", "Máy không kèm phím|n");
         }
 
@@ -182,7 +186,7 @@ namespace KiemDinh
         void PageBody()
         {
             var p = Page("Ngoại hình", "Nhìn kỹ ở chỗ sáng."); p.Children.Add(Box(BodyList()));
-            Judge(p, "body", "Ngoại hình thế nào?", "Tốt|p", "Trầy, cấn nhẹ|w", "Pin phồng|f", "Vào nước, cháy, sửa chắp vá|f");
+            Judge(p, "body", "Ngoại hình thế nào?", S.C("battery").Status == Lv.NA ? new[] { "Tốt|p", "Trầy, cấn nhẹ|w", "Vào nước, cháy, sửa chắp vá|f" } : new[] { "Tốt|p", "Trầy, cấn nhẹ|w", "Pin phồng|f", "Vào nước, cháy, sửa chắp vá|f" });
         }
         UIElement BodyList()
         {
