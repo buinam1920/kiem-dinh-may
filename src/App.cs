@@ -24,6 +24,7 @@ namespace KiemDinh
             {
                 string inject = Arg(a, "--inject="); Scanner.FakeNoWmi = inject == "nowmi";
                 if (a.Contains("--selftest")) return SelfTest(a, inject);
+                if (!Lock(6000)) { MessageBox.Show("App đang mở sẵn ở cửa sổ khác.", "Kiểm Định Máy"); return 0; }
                 var app = new Application();
                 app.DispatcherUnhandledException += (s, e) =>
                 {
@@ -38,6 +39,15 @@ namespace KiemDinh
                 Log(e); MessageBox.Show("Không mở được app trên máy này.\n\n" + e.Message, "Kiểm Định Máy"); return 1;
             }
         }
+        // Chỉ cho một cửa sổ: hai bản chạy song song sẽ xóa nhật ký sập máy của nhau
+        static Mutex one;
+        public static bool Lock(int ms)
+        {
+            try { one = new Mutex(false, "KiemDinhMay"); return one.WaitOne(ms); }
+            catch (AbandonedMutexException) { return true; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+        public static void Unlock() { try { one.ReleaseMutex(); one.Dispose(); } catch { } }
         static string Arg(string[] a, string k) { var v = a.FirstOrDefault(s => s.StartsWith(k)); return v == null ? "" : v.Substring(k.Length); }
         public static void Log(Exception e) { try { File.AppendAllText(Path.Combine(Util.ReportsDir(), "loi-app.txt"), DateTime.Now + "\n" + e + "\n\n"); } catch { } }
 
@@ -84,7 +94,7 @@ namespace KiemDinh
                     case "disk": o = Stress.Disk(x, secs, s.Disks); break;
                     case "ram": o = Stress.Ram(x, secs); break;
                     case "cpu": o = Stress.Cpu(x, secs); break;
-                    default: o = Gpu.RunAll(x, secs, key, s.HiddenGpu); break;
+                    default: o = Gpu.RunAll(x, secs, key, s); break;
                 }
             }
             catch (Exception e) { Program.Log(e); o = new Outcome(Lv.None, "Không chạy được: " + e.Message); }
@@ -96,7 +106,7 @@ namespace KiemDinh
             if (ev.WheaFatal > 0) o.Extra.Add(new Finding(Lv.Fail, c.Name, "Windows ghi lỗi phần cứng nặng khi đang chạy: " + c.Name, ev.WheaFatal + " lỗi WHEA."));
             else if (ev.WheaFixed > 0) o.Extra.Add(new Finding(Lv.Warn, c.Name, "Windows ghi lỗi phần cứng tự sửa khi đang chạy: " + c.Name, ev.WheaFixed + " lỗi WHEA."));
             if (ev.Gpu > 0 && o.Status != Lv.Fail) o.Extra.Add(new Finding(Lv.Fail, c.Name, "Driver card bị treo khi đang chạy: " + c.Name, "Card không ổn định."));
-            if (o.Extra.Any(f => f.Level == Lv.Fail) && o.Status == Lv.Pass) o.Status = Lv.Warn;
+            if (o.Extra.Any(f => f.Level == Lv.Fail)) o.Status = Lv.Fail;
             c.Status = o.Status; c.Detail = o.Detail; c.Extra = o.Extra;
         }
     }

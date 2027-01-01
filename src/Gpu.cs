@@ -248,6 +248,7 @@ namespace KiemDinh
                     try { var b = Buf(CH, 0x80, 0, 0, 0x20); bufs.Add(b); uavs.Add(Uav(b, CH / 4)); } catch (GpuDead) { throw; } catch { break; }
                 if (uavs.Count < 2) return new Outcome(Lv.None, info.Name + ": bộ nhớ card đang bận, đóng game/trình duyệt rồi chạy lại.");
                 string cover = Math.Round(uavs.Count / 8.0, 1) + " GB" + (info.IsDiscrete ? " / " + Math.Round(info.Dedicated / 1073741824.0) + " GB" : " (dùng chung RAM)");
+                if (info.IsDiscrete && (ulong)uavs.Count * CH < info.Dedicated / 2 && x.Inject == "") return new Outcome(Lv.None, info.Name + ": chỉ kiểm được " + cover + " vì card đang bận. Đóng game, trình duyệt rồi chạy lại.");
                 int pass = 0; uint err = 0, bits = 0; var sw = Stopwatch.StartNew(); double gbs = 0;
                 while ((pass == 0 || sw.Elapsed.TotalSeconds < sec) && !x.Cancel && err == 0)
                 {
@@ -265,7 +266,6 @@ namespace KiemDinh
                 }
                 if (err > 0) return new Outcome(Lv.Fail, info.Name + ": " + err + " ô nhớ VRAM sai. Card hỏng bộ nhớ hoặc khai khống dung lượng.");
                 if (x.Cancel) return null;
-                if (info.IsDiscrete && (ulong)uavs.Count * CH < info.Dedicated / 2 && x.Inject == "") return new Outcome(Lv.None, info.Name + ": chỉ kiểm được " + cover + " vì card đang bận. Đóng game, trình duyệt rồi chạy lại.");
                 return new Outcome(Lv.Pass, info.Name + ": đã kiểm tra " + cover + ", " + pass + " lượt, 0 lỗi, tốc độ khoảng " + Math.Round(gbs) + " GB/s.");
             }
             finally
@@ -368,10 +368,12 @@ namespace KiemDinh
         }
 
         // Chạy một kiểu test trên tất cả card trong máy rồi gộp kết quả
-        public static Outcome RunAll(Ctx x, int sec, string kind, string hidden)
+        public static Outcome RunAll(Ctx x, int sec, string kind, Session s)
         {
+            string hidden = s.HiddenGpu;
             if (hidden != "") return new Outcome(Lv.None, "Chưa test được " + hidden + " vì card đang tắt hoặc thiếu driver. Bật lên, quét lại rồi chạy bài này.");
-            var l = List(); if (l.Count == 0) return new Outcome(Lv.None, "Không thấy card đồ họa có driver. Cài driver rồi chạy lại.");
+            var l = List(); var gone = s.Gpus.FirstOrDefault(g => g.IsDiscrete && !l.Any(z => z.Name == g.Name));
+            if (gone != null) { var q = new Outcome(Lv.None, "Không còn thấy " + gone.Name + " như lúc quét. Bấm Quét lại ở trang Cấu hình."); q.Extra.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + gone.Name, "Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.")); return q; } if (l.Count == 0) return new Outcome(Lv.None, "Không thấy card đồ họa có driver. Cài driver rồi chạy lại.");
             var disc = l.Where(g => g.IsDiscrete).ToList(); var use = kind == "combo" ? (disc.Count > 0 ? disc : l).Take(1).ToList() : l;
             var txt = new List<string>(); var all = new Outcome(Lv.Pass, ""); double off = 0;
             // card rời là thứ đáng tiền: nhận 80% thời gian
@@ -395,7 +397,7 @@ namespace KiemDinh
                     finally { if (cpu != null) { cpu.Stop(); clk.Dispose(); if (o != null && o.Status == Lv.Pass) clk.AddTo(o); } }
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
-                if (o == null) return null;
+                if (o == null) { if (all.Status != Lv.Fail) return null; break; }      // bấm Dừng không được xóa lỗi đã thấy
                 txt.Add(o.Detail); all.Extra.AddRange(o.Extra);
                 if (o.Status == Lv.Fail) all.Status = Lv.Fail;
                 else if (o.Status == Lv.None && all.Status != Lv.Fail && (g.IsDiscrete || disc.Count == 0)) all.Status = Lv.None;

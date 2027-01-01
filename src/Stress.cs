@@ -44,16 +44,15 @@ namespace KiemDinh
 
         public class CpuLoad
         {
-            public long Errors, Work; volatile bool stop; Thread[] th;
+            public long Errors, Work; volatile bool stop; readonly List<Thread> th = new List<Thread>();
             public void Start(string inject)
             {
                 var re = new ulong[3, 8];
                 for (int k = 0; k < 3; k++) for (int s = 0; s < 8; s++) re[k, s] = Kernel(k, (ulong)s + 1);
-                th = new Thread[Environment.ProcessorCount];
-                for (int t = 0; t < th.Length; t++)
+                for (int t = 0; t < Environment.ProcessorCount; t++)
                 {
                     int id = t;
-                    th[t] = new Thread(() =>
+                    var w = new Thread(() =>
                     {
                         int i = id;
                         while (!stop)
@@ -64,7 +63,7 @@ namespace KiemDinh
                             Interlocked.Increment(ref Work); i++;
                         }
                     }) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
-                    th[t].Start();
+                    try { w.Start(); } catch { Stop(); throw; } th.Add(w);
                 }
             }
             public void Stop() { stop = true; foreach (var t in th) t.Join(); }
@@ -165,24 +164,29 @@ namespace KiemDinh
                     int mode = pass % 5; ulong seed = (ulong)pass * 7919UL + 13;
                     for (int phase = 0; phase < 2 && !x.Cancel; phase++)
                     {
-                        int next = -1; int ph = phase; var ts = new Thread[nt];
-                        for (int t = 0; t < nt; t++)
+                        int next = -1; int ph = phase; var ts = new List<Thread>(); bool halt = false;
+                        try
                         {
-                            ts[t] = new Thread(() =>
+                            for (int t = 0; t < nt; t++)
                             {
-                                int b;
-                                while ((b = Interlocked.Increment(ref next)) < blocks.Count && !x.Cancel)
+                                var w = new Thread(() =>
                                 {
-                                    ulong* p = (ulong*)blocks[b]; ulong off = (ulong)b * (CH / 8); long n = CH / 8, e = 0;
-                                    if (ph == 0) for (long i = 0; i < n; i++) p[i] = Pat(mode, off + (ulong)i, seed);
-                                    else for (long i = 0; i < n; i++) if (p[i] != Pat(mode, off + (ulong)i, seed)) e++;
-                                    if (e > 0) Interlocked.Add(ref errors, e);
-                                }
-                            }) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
-                            ts[t].Start();
+                                    int b;
+                                    while (!halt && (b = Interlocked.Increment(ref next)) < blocks.Count && !x.Cancel)
+                                    {
+                                        ulong* p = (ulong*)blocks[b]; ulong off = (ulong)b * (CH / 8); long n = CH / 8, e = 0;
+                                        if (ph == 0) for (long i = 0; i < n; i++) p[i] = Pat(mode, off + (ulong)i, seed);
+                                        else for (long i = 0; i < n; i++) if (p[i] != Pat(mode, off + (ulong)i, seed)) e++;
+                                        if (e > 0) Interlocked.Add(ref errors, e);
+                                    }
+                                }, 256 << 10) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
+                                try { w.Start(); } catch { if (ts.Count == 0) throw; break; }      // thiếu tài nguyên: các luồng đã chạy vẫn làm hết việc
+                                ts.Add(w);
+                            }
+                            foreach (var t in ts)
+                                while (!t.Join(200)) x.Set(Math.Min(0.99, sw.Elapsed.TotalSeconds / sec), "Đang " + (ph == 0 ? "ghi" : "đọc lại") + " " + cover + ", lượt " + (pass + 1) + ", " + errors + " lỗi");
                         }
-                        foreach (var t in ts)
-                            while (!t.Join(200)) x.Set(Math.Min(0.99, sw.Elapsed.TotalSeconds / sec), "Đang " + (ph == 0 ? "ghi" : "đọc lại") + " " + cover + ", lượt " + (pass + 1) + ", " + errors + " lỗi");
+                        finally { halt = true; foreach (var t in ts) t.Join(); }      // không luồng nào được chạm vùng nhớ sau khi trả lại
                         if (x.Inject == "ram" && phase == 0) ((ulong*)blocks[1])[12345] ^= 4;
                     }
                     pass++;
@@ -197,7 +201,7 @@ namespace KiemDinh
         // ---------------- Ổ cứng: chỉ đọc ----------------
         public static Outcome Disk(Ctx x, int sec, List<DiskInfo> disks)
         {
-            var l = disks.Where(d => !d.IsUsb && d.Size > 0).ToList();
+            var l = disks.Where(d => !d.External && d.Size > 0).ToList();
             if (l.Count == 0) return new Outcome(Lv.None, "Không thấy ổ cứng trong máy.");
             if (!Util.IsAdmin()) return new Outcome(Lv.None, "Cần mở app bằng quyền Admin để đọc thử ổ cứng.");
             var txt = new List<string>(); Lv worst = Lv.Pass; bool skipped = false;

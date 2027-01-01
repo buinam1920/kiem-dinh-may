@@ -27,6 +27,8 @@ namespace KiemDinh
         public bool Manual;
         public List<Finding> Extra = new List<Finding>();   // cảnh báo kèm theo (nhiệt, tụt xung...)
         public Check(string k, string n, bool manual) { Key = k; Name = n; Manual = manual; }
+        // mức hiển thị: đã từng lỗi thì không bao giờ hiện xanh
+        public Lv Shown { get { return Past != "" || Extra.Any(f => f.Level == Lv.Fail) ? Lv.Fail : Status; } }
         public bool Done { get { return Status != Lv.None; } }
     }
 
@@ -35,7 +37,8 @@ namespace KiemDinh
     public class DiskInfo
     {
         public int Index; public string Model = ""; public ulong Size; public int Bus; public int Media; public int Health = -1; public System.Management.ManagementObject Wmi;
-        public bool IsUsb { get { return Bus == 7; } }
+        // không phải ổ trong máy: USB, thẻ nhớ, ổ ảo
+        public bool External { get { return Bus == 7 || Bus == 12 || Bus == 14 || Bus == 15; } }
         public bool SmartOk; public string SmartText = "";
         public string BusName
         {
@@ -60,6 +63,9 @@ namespace KiemDinh
         public List<Finding> Carry = new List<Finding>();      // sập nguồn lần chạy trước
         public List<Check> Checks = new List<Check>();
         public string Price = "";
+        public int Swell;              // pin phồng: 0 chưa xem, 1 không, 2 có
+        public List<GpuAdapter> Gpus = new List<GpuAdapter>();
+        public bool HiddenSoft;        // chỉ dựa vào dấu vết cũ, người dùng có thể bác bỏ
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
 
         public Session()
@@ -88,6 +94,7 @@ namespace KiemDinh
             var l = new List<Finding>();
             l.AddRange(Carry);
             l.AddRange(ScanFindings);
+            if (Swell == 2) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."));
             foreach (var c in Checks)
             {
                 if (c.Status == Lv.Fail || c.Status == Lv.Warn || c.Status == Lv.Pass)
@@ -210,8 +217,8 @@ namespace KiemDinh
         public static string GB(double bytes) { return Math.Round(bytes / 1073741824.0, bytes > 20e9 ? 0 : 1) + " GB"; }
 
         // ---- Nhật ký: nếu máy sập giữa bài test thì lần mở sau biết ngay ----
-        static string JournalPath { get { return Path.Combine(ReportsDir(), "dang-test.txt"); } }
-        static string CrashPath { get { return Path.Combine(ReportsDir(), "sap-may.txt"); } }
+        static string FileFor(string kind, string serial) { return Path.Combine(ReportsDir(), kind + "-" + System.Text.RegularExpressions.Regex.Replace(Id(serial), @"[^\w]+", "_") + ".txt"); }   // mỗi máy một file
+        static string journal;
         static bool mine;      // chỉ xóa nhật ký do chính lần mở này tạo ra
         static string Id(string serial) { return Environment.MachineName + "/" + serial; }
         static void Write(string path, string text)
@@ -220,14 +227,15 @@ namespace KiemDinh
             { var b = Encoding.UTF8.GetBytes(text); fs.Write(b, 0, b.Length); fs.Flush(true); }
         }
         public static void JournalStart(string serial, string test)
-        { try { mine = true; Write(JournalPath, Id(serial) + "\n" + test + "\n" + DateTime.UtcNow.Ticks); } catch { } }
-        public static void JournalEnd() { if (mine) try { File.Delete(JournalPath); mine = false; } catch { } }
+        { try { mine = true; journal = FileFor("dang-test", serial); Write(journal, Id(serial) + "\n" + test + "\n" + DateTime.UtcNow.Ticks); } catch { } }
+        public static void JournalEnd() { if (mine) try { File.Delete(journal); mine = false; } catch { } }
 
         // Lỗi sập được chuyển sang file riêng và giữ lại tới khi người dùng xác nhận đó là do mình tắt máy
         public static Finding JournalCheck(string serial)
         {
             try
             {
+                string JournalPath = FileFor("dang-test", serial), CrashPath = FileFor("sap-may", serial);
                 if (!mine && File.Exists(JournalPath))
                 {
                     var j = File.ReadAllText(JournalPath).Split('\n');
@@ -248,7 +256,7 @@ namespace KiemDinh
             }
             catch { return null; }
         }
-        public static void CrashForget() { try { File.Delete(CrashPath); } catch { } }
+        public static void CrashForget(string serial) { try { File.Delete(FileFor("sap-may", serial)); } catch { } }
 
         public static bool OnBattery() { Native.POWER p; return Native.GetSystemPowerStatus(out p) && p.AC == 0; }
     }

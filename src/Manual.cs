@@ -175,14 +175,14 @@ namespace KiemDinh
             {
                 var w = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 && !n.Description.Contains("Virtual")).ToList(); bool bt = Scanner.Q("SELECT Name FROM Win32_PnPEntity WHERE PNPClass='Bluetooth'").Count > 0;
                 return "Wi-Fi: " + (w.Count == 0 ? "không thấy" : w[0].Description + (w[0].OperationalStatus == OperationalStatus.Up ? ", đang kết nối" : ", chưa kết nối")) + "\nBluetooth: " + (bt ? "có" : "không thấy hoặc đang tắt");
-            }).ContinueWith(r => Dispatcher.BeginInvoke((Action)(() => net.Text = r.IsFaulted ? "Không đọc được, hãy tự thử kết nối." : r.Result))); tried = () => seen.Count > 0; Judge(p, "ports", "Cổng, sạc, mạng thế nào?", "Tốt|p", "Một cổng lỏng hoặc lỗi|w", "Wi-Fi lỗi, cần sửa|w", "Không nhận sạc|f");
+            }).ContinueWith(r => Dispatcher.BeginInvoke((Action)(() => net.Text = r.IsFaulted ? "Không đọc được, hãy tự thử kết nối." : r.Result))); tried = () => seen.Count > 0 && (!hasBat || sawAc && sawBat); Judge(p, "ports", "Cổng, sạc, mạng thế nào?", "Tốt|p", "Một cổng lỏng hoặc lỗi|w", "Wi-Fi lỗi, cần sửa|w", "Không nhận sạc|f");
         }
 
         // ---------- Ngoại hình ----------
         void PageBody()
         {
             var p = Page("Ngoại hình", "Nhìn kỹ ở chỗ sáng."); p.Children.Add(Box(BodyList()));
-            Judge(p, "body", "Ngoại hình thế nào?", "Tốt|p", "Trầy, cấn nhẹ|w", "Pin phồng, phải thay ngay|w", "Vào nước, cháy, sửa chắp vá|f");
+            Judge(p, "body", "Ngoại hình thế nào?", "Tốt|p", "Trầy, cấn nhẹ|w", "Pin phồng|f", "Vào nước, cháy, sửa chắp vá|f");
         }
         UIElement BodyList()
         {
