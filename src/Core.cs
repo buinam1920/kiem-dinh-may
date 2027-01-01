@@ -51,6 +51,21 @@ namespace KiemDinh
         }
     }
 
+    // Theo dõi việc sạc ở trang Cổng. Đạt khi % pin tăng lúc cắm sạc, hoặc nhận đúng cả cắm lẫn rút
+    public class ChargeWatch
+    {
+        bool ac, bat; int low = -1; public bool Ok, Bad;
+        public string Feed(int line, int flag, int pct)
+        {
+            bool on = line == 1, full = flag != 255 && (flag & 8) != 0; Bad = on && flag != 255 && !full && pct < 50;      // nhiều hãng tự ngừng nạp ở 60-80%, thấp hơn mà không nạp mới đáng ngờ
+            if (line == 0) { bat = true; low = -1; }
+            if (on && !Bad) ac = true;
+            if (on && pct <= 100) { if (low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct; }
+            if (ac && bat && !Bad) Ok = true;
+            return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu" : full ? ", đang nạp" : "") + (Ok && !Bad ? ". Sạc hoạt động đúng" : "");
+        }
+    }
+
     public class Row { public string K, V; public Row(string k, string v) { K = k; V = v; } }
 
     public class DiskInfo
@@ -113,6 +128,7 @@ namespace KiemDinh
             return pct < 20 ? "Pin đang gần cạn (" + pct + "%). Sạc lên trên 30% rồi hãy rút sạc để thử." : "";
         }
         public const string NoBat = "Laptop không có pin";
+        public bool Charged;           // đã thử sạc đạt
         public int Bats;               // số viên pin Windows thấy
         public string Late = "";       // card rời hiện ra sau khi quét: phải quét lại mới được test tiếp
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
