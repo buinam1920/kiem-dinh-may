@@ -255,11 +255,12 @@ namespace KiemDinh
             int r = F<DReason>(dev, 39)(dev); if (r < 0) throw new GpuDead("0x" + r.ToString("X8"));
             return e;
         }
+        // phần bộ nhớ card còn được dùng; MaxValue: Windows không trả lời
         ulong Budget()
         {
             var g = new Guid("645967A4-1392-4310-A798-8053CE3E93FD"); IntPtr a3;
-            if (Marshal.QueryInterface(ad, ref g, out a3) < 0) return 0;
-            try { ulong* i = stackalloc ulong[4]; return F<DMemInfo>(a3, 14)(a3, 0, 0, i) < 0 ? 0 : (i[0] > i[1] ? i[0] - i[1] : 0); } finally { Marshal.Release(a3); }
+            if (Marshal.QueryInterface(ad, ref g, out a3) < 0) return ulong.MaxValue;
+            try { ulong* i = stackalloc ulong[4]; return F<DMemInfo>(a3, 14)(a3, 0, 0, i) < 0 || i[0] == 0 ? ulong.MaxValue : (i[0] > i[1] ? i[0] - i[1] : 0); } finally { Marshal.Release(a3); }
         }
 
         // ---------------- VRAM: ghi kín rồi đọc lại toàn bộ ----------------
@@ -269,7 +270,7 @@ namespace KiemDinh
             if (info.IsDiscrete)
             {
                 target = info.Dedicated * 9 / 10; ulong b = Budget();
-                if (b > 0) target = Math.Min(target, b > (200UL << 20) ? b - (200UL << 20) : 0);
+                target = Math.Min(target, b > (200UL << 20) ? b - (200UL << 20) : 0);
             }
             else { var ms = new Native.MEMORYSTATUSEX(); Native.GlobalMemoryStatusEx(ms); target = Math.Min(1UL << 30, ms.avail / 4); }
             if (x.Inject != "") target = Math.Min(target, 512UL << 20);

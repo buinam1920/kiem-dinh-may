@@ -100,6 +100,10 @@ namespace KiemDinh
             Dismissed = HiddenGpu; HiddenGpu = ""; HiddenSoft = false;
             foreach (var f in ScanFindings.Where(q => q.Soft)) { f.Level = Lv.Info; f.Title = f.Title.Replace("Chưa thể test card", "Có dấu vết card cũ"); f.Detail = "Bạn đã xác nhận máy này không có card đó."; }
         }
+        public double Best = -1;       // % của viên pin khỏe nhất, -1: không đọc được
+        // pin không đủ giữ máy: rút sạc là tắt ngay, mất hết kết quả đang làm
+        public bool WeakBat { get { var b = C("battery"); return Best >= 0 && Best < 15 || b.Head == Scanner.DeadBat || b.Extra.Any(f => f.Title == Scanner.DeadBat); } }
+        public const string KeepPlug = "Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.";
         public int Bats;               // số viên pin Windows thấy
         public string Late = "";       // card rời hiện ra sau khi quét: phải quét lại mới được test tiếp
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
@@ -126,7 +130,7 @@ namespace KiemDinh
         public Check C(string key) { return Checks.First(c => c.Key == key); }
 
         // pin phồng thì không được hiện bất kỳ lời khuyên nào bảo cắm sạc hay dùng pin
-        public string Say(Check c) { return Swell == 2 || c.Hint == "" || c.Key == "battery" && !IsLaptop ? c.Detail : (c.Detail + " " + c.Hint).Trim(); }
+        public string Say(Check c) { if (c.Key == "battery" && IsLaptop && Swell != 2 && WeakBat) return (c.Detail + " " + KeepPlug).Trim(); return Swell == 2 || c.Hint == "" || c.Key == "battery" && !IsLaptop ? c.Detail : (c.Detail + " " + c.Hint).Trim(); }
 
         public List<Finding> AllFindings()
         {

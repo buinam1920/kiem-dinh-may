@@ -191,11 +191,13 @@ namespace KiemDinh
                     var was = c.Extra.Where(z => z.Level == Lv.Warn).ToList(); if (c.Status == Lv.Warn && c.Head != "") was.Add(new Finding(Lv.Warn, c.Name, c.Head, c.Detail));
                     bool part = c.Key == "battery" && c.Choice == "" && n.Head.StartsWith("Chưa đọc được hết");      // lần này thấy thêm viên pin chưa đọc được: số liệu cũ không còn đủ
                     bool fresh = c.Key == "battery" && c.Status == Lv.NA ? !s.Desk : part || n.Done && !(good && n.Head.StartsWith("Không rõ")) || !c.Done || c.Key == "smart" && newDisk;
+                    // mục chưa kiểm được vẫn còn đó nếu lần này cũng không đọc được
+                    if (!n.Done && !(c.Key == "smart" && newDisk)) n.Extra.AddRange(c.Extra.Where(z => z.Limit && !n.Extra.Any(y => num(y.Title) == num(z.Title))));
                     foreach (var z in was) if (!(n.Done && (z.Title.StartsWith("Không rõ") || z.Title.StartsWith("Chưa xác minh"))) && !(!fresh && z.Title == c.Head) && num(z.Title) != num(n.Head) && !n.Extra.Any(y => num(y.Title) == num(z.Title))) n.Extra.Add(z);
                     if (fresh)
                     { if (c.Past != "") n.Past = c.Past; else if (c.Shown == Lv.Fail && n.Status != Lv.Fail) n.Past = c.Head + ". " + c.Detail; continue; }
                     if (c.Status == Lv.NA) n.Extra.Clear();      // đã chọn máy bàn: số liệu này là của bộ lưu điện
-                    n.Extra.AddRange(c.Extra.Where(z => z.Limit && !n.Extra.Any(y => num(y.Title) == num(z.Title)))); c.Extra = n.Extra;      // lần này không đọc được: giữ kết quả cũ nhưng thêm cảnh báo mới
+                    c.Extra = n.Extra;      // lần này không đọc được: giữ kết quả cũ nhưng thêm cảnh báo mới
                 }
                 if (newGpu && (c.Key == "vram" || c.Key == "gpu" || c.Key == "combo") || newDisk && c.Key == "disk")
                 { if (c.Shown == Lv.Fail && c.Past == "") c.Past = c.Detail; c.Extra = c.Aged().Where(z => !s.ScanFindings.Any(y => z.Title.StartsWith(y.Title))).ToList(); c.Status = Lv.None; c.Detail = c.Hint = ""; }
@@ -206,7 +208,7 @@ namespace KiemDinh
             if (now.Count > 0 && now.Count < had.Count) foreach (var m in had.GroupBy(z => z).Where(z => now.Count(y => y == z.Key) < z.Count()).Select(z => "Ổ cứng biến mất giữa chừng: " + z.Key))
                 if (!s.ScanFindings.Any(z => z.Title == m)) s.ScanFindings.Add(new Finding(Lv.Warn, "Ổ cứng", m, "Lần quét trước có, lần này không thấy. Ổ, cáp hoặc khe cắm có thể sắp hỏng.") { Keep = true });
             if (!s.Desk && s.Bats > 0 && s.Bats < old.Bats) s.ScanFindings.Add(new Finding(Lv.Warn, "Pin", "Một viên pin biến mất giữa chừng", "Lần quét trước có " + old.Bats + " viên, lần này còn " + s.Bats + ". Pin lỏng, chết hoặc vừa bị tháo.") { Keep = true });
-            if (s.Bats == 0) s.Bats = old.Bats;
+            if (s.Bats == 0) s.Bats = old.Bats; if (s.Best < 0 || old.Best >= 0 && old.Best < s.Best) s.Best = old.Best;
             if (s.Desk) s.Specs.RemoveAll(r => r.K == "Pin");      // số liệu của bộ lưu điện
             s.Started = old.Started; s.Price = old.Price; s.Swell = old.Swell;
         }
@@ -248,12 +250,12 @@ namespace KiemDinh
             }
             else if (S.Swell != 2 && (bt.Status == Lv.None || bt.Choice != ""))      // tự chấm thì vẫn sửa lại được nếu bấm nhầm
             {
-                var k = new StackPanel(); k.Children.Add(T("Tự kiểm pin", 16, null, true)); k.Children.Add(T((S.IsLaptop ? "Rút" : "Nếu là laptop: rút") + " sạc 5 phút, mở video. Tụt quá 5% là pin yếu.", 15, Mut, false, 3, 10)); Action<Lv, string> set = (lv, h) => { SetBattery(lv, h); Go(0); };
+                var k = new StackPanel(); k.Children.Add(T("Tự kiểm pin", 16, null, true)); k.Children.Add(T(S.WeakBat ? Session.KeepPlug : (S.IsLaptop ? "Rút" : "Nếu là laptop: rút") + " sạc 5 phút, mở video. Tụt quá 5% là pin yếu.", 15, Mut, false, 3, 10)); Action<Lv, string> set = (lv, h) => { SetBattery(lv, h); Go(0); };
                 k.Children.Add(Wr(Bt("Pin ổn", () => set(Lv.Pass, "Pin ổn")), Bt("Tụt nhanh", () => set(Lv.Warn, "Pin yếu, tụt nhanh")), Bt("Laptop mất pin", () => set(Lv.Warn, "Laptop không có pin")))); if (!S.KindSure || S.Desk) ((WrapPanel)k.Children[2]).Children.Add(Wr(Bt("Máy bàn, không có pin", () => set(Lv.NA, "Máy bàn, không có pin")))); p.Children.Add(Box(k));
             }
-            if (bt.Done && bt.Choice == "" && S.HasBat && S.IsLaptop && S.Swell != 2 && bt.Head != Scanner.DeadBat)      // pin thay hay khai như mới: dùng thử vẫn hơn số liệu
+            if (bt.Done && bt.Choice == "" && S.HasBat && S.IsLaptop && S.Swell != 2)      // pin thay hay khai như mới: dùng thử vẫn hơn số liệu
             {
-                const string bad5 = "Pin tụt nhanh khi dùng thử"; bool on = bt.Extra.Any(z => z.Title == bad5); var k = new StackPanel(); k.Children.Add(T("Dùng thử pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu, dù số liệu ở trên vẫn đẹp.", 15, Mut, false, 3, 10));
+                const string bad5 = "Pin tụt nhanh khi dùng thử"; bool on = bt.Extra.Any(z => z.Title == bad5); var k = new StackPanel(); k.Children.Add(T("Dùng thử pin", 16, null, true)); k.Children.Add(T(S.WeakBat ? Session.KeepPlug : "Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu, dù số liệu ở trên vẫn đẹp.", 15, Mut, false, 3, 10));
                 k.Children.Add(Wr(Bt(on ? "Bỏ ghi nhận pin tụt nhanh" : "Pin tụt nhanh", () => { if (on) bt.Extra.RemoveAll(z => z.Title == bad5); else bt.Extra.Add(new Finding(Lv.Warn, "Pin", bad5, "Người dùng tự xem. Nên tính tiền thay pin khi trả giá.")); SaveQuiet(); Go(0); }))); p.Children.Add(Box(k));
             }
             if (sm.Status == Lv.None && Util.IsAdmin() || sm.Choice != "" || sm.Status == Lv.Warn && sm.Head.StartsWith("Không rõ"))
