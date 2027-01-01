@@ -154,7 +154,7 @@ namespace KiemDinh
         // Quét lại giữa chừng: giữ mọi bài đã làm, trừ bài mà phần cứng vừa thay đổi
         static void Carry(Session old, Session s)
         {
-            Func<Session, string> gpu = z => string.Join("|", z.Gpus.Select(g => g.Name).ToArray()) + z.HiddenGpu, disk = z => string.Join("|", z.Disks.Where(d => !d.External).Select(d => d.Model + d.Size).ToArray());
+            Func<Session, string> gpu = z => string.Join("|", z.Gpus.Select(g => g.Name).OrderBy(n => n).ToArray()) + "\n" + z.HiddenGpu, disk = z => string.Join("|", z.Disks.Where(d => !d.External).Select(d => d.Model + d.Size).OrderBy(n => n).ToArray());
             if (old.Dismissed != "") { if (s.HiddenSoft && s.HiddenGpu == old.Dismissed) s.Dismiss(); else s.Dismissed = ""; }
             bool newGpu = gpu(old) != gpu(s), newDisk = disk(old) != disk(s);
             // Quét lại chỉ được thêm, không được xóa hay hạ mức điều đã thấy. Ngoại lệ: máy công ty đã gỡ (lần này hỏi được thật),
@@ -177,6 +177,8 @@ namespace KiemDinh
             if (s.ScanFindings.Any(z => z.Cat == "Lịch sử lỗi" && (z.Level == Lv.Fail || z.Level == Lv.Warn))) s.ScanFindings.RemoveAll(z => z.Cat == "Lịch sử lỗi" && z.Level == Lv.Pass);
             foreach (var g in old.Gpus.Where(q => q.IsDiscrete && s.Gpus.Count(w => w.Name == q.Name) < old.Gpus.Count(w => w.Name == q.Name) && !s.ScanFindings.Any(z => z.Title.EndsWith("biến mất giữa chừng: " + q.Name))))
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + g.Name, "Lần quét trước có, lần này không thấy. Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.") { Keep = true });
+            if (old.Late != "" && cards(s, old.Late) <= cards(old, old.Late) && !s.ScanFindings.Any(z => z.Title.EndsWith("biến mất giữa chừng: " + old.Late)))
+                s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + old.Late, "Có lúc thấy card này lúc chạy tải, quét lại thì không. Card có thể mất kết nối, và chưa được test. Hỏi rõ người bán.") { Keep = true });
             Func<Session, string> cfg = z => string.Join("|", z.Specs.Where(r => r.K != "Màn hình chính" && r.K != "Pin" && r.K != "Công suất card tối đa").Select(r => r.K + r.V).ToArray()); bool newCfg = cfg(old) != cfg(s);
             for (int i = 0; i < s.Checks.Count; i++)
             {

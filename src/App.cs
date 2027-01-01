@@ -101,7 +101,9 @@ namespace KiemDinh
             catch (Exception e) { Program.Log(e); o = new Outcome(Lv.None, "Không chạy được: " + e.Message); }
             finally { Util.JournalEnd(); }
             if (o == null) o = new Outcome(Lv.None, "Đã dừng giữa chừng.");      // vẫn xem Windows có ghi lỗi trước lúc dừng không
-            if (bat && o.Status == Lv.Pass && (key == "cpu" || key == "gpu" || key == "combo")) { o.Status = Lv.None; o.Detail = "Máy chạy bằng pin trong lúc test nên CPU và card bị giảm sức. " + o.Detail; c.Hint = "Cắm sạc rồi chạy lại."; o.Extra.RemoveAll(f => !f.Title.Contains("nóng tới")); }      // tụt tốc độ có thể do pin, còn nhiệt độ đo được vẫn là thật
+            bool weak = bat && (key == "cpu" || key == "gpu" || key == "combo");
+            if (weak) o.Extra.RemoveAll(f => f.Cat == "Nhiệt độ" && !f.Title.Contains("nóng tới"));      // tụt tốc độ có thể do pin, còn nhiệt độ đo được vẫn là thật
+            if (weak && o.Status == Lv.Pass) { o.Status = Lv.None; o.Detail = "Máy chạy bằng pin trong lúc test nên CPU và card bị giảm sức. " + o.Detail; c.Hint = "Cắm sạc rồi chạy lại."; }
             // lỗi Windows ghi lại đúng trong lúc chạy tải
             var ev = Scanner.ReadEvents(from);
             if (ev.WheaFatal > 0) { o.Status = Lv.Fail; o.Detail = "Windows ghi " + ev.WheaFatal + " lỗi phần cứng nặng (WHEA) trong lúc chạy. " + o.Detail; }

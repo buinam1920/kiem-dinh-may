@@ -99,6 +99,7 @@ namespace KiemDinh
             Dismissed = HiddenGpu; HiddenGpu = ""; HiddenSoft = false;
             foreach (var f in ScanFindings.Where(q => q.Soft)) { f.Level = Lv.Info; f.Title = f.Title.Replace("Chưa thể test card", "Có dấu vết card cũ"); f.Detail = "Bạn đã xác nhận máy này không có card đó."; }
         }
+        public string Late = "";       // card rời hiện ra sau khi quét: phải quét lại mới được test tiếp
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
 
         public Session()

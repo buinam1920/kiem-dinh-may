@@ -209,7 +209,7 @@ namespace KiemDinh
             Func<object, double> n = v => v == null ? 0 : Convert.ToDouble(v); bool hdd = d.Media == 3; double wear = n(we), err = n(re) + n(wr);
             if (err == 0 && wear < 80 && (re == null || !hdd && we == null)) return Lv.None;
             d.Worn = wear >= 80; d.SmartOk = true; d.NoWear = !hdd && err == 0 && wear == 0 && d.Bus != 17;
-            d.SmartText = (hdd ? "" : wear > 0 || d.Bus == 17 && we != null ? "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, " : "không rõ tuổi thọ, ") + (hours > 0 ? "chạy " + hours + " giờ, " : "") + (err == 0 && re == null ? "không rõ số lỗi đọc." : err + " lỗi đọc ghi không sửa được.");
+            d.SmartText = (hdd ? "" : wear > 0 || d.Bus == 17 && we != null ? "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, " : "không rõ tuổi thọ, ") + (hours > 0 ? "chạy " + hours + " giờ, " : "") + (err == 0 && re == null ? "không rõ số lỗi đọc." : err == 0 && wr == null ? "0 lỗi đọc không sửa được, không rõ số lỗi ghi." : err + " lỗi đọc ghi không sửa được.");
             return err > 0 ? Lv.Fail : d.NoWear || wear >= 80 ? Lv.Warn : Lv.Pass;
         }
 

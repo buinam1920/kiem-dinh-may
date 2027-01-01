@@ -377,7 +377,6 @@ namespace KiemDinh
             if (info.IsDiscrete && rP.DropPct() >= 50) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU tụt " + rP.DropPct() + "% tốc độ khi chạy cùng card", "Tản nhiệt hoặc nguồn không gánh nổi cả hai."));
             if (drop >= (info.IsDiscrete ? 25 : 50))      // card tích hợp chia chung công suất với CPU: tụt vừa phải là bình thường
                  o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card tụt " + drop + "% tốc độ khi nóng", "Tản nhiệt kém hoặc nguồn không đủ. Cần vệ sinh, thay keo."));
-            if (sen != null && sen.MaxTemp >= 87) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(sen.MaxTemp) + "°C", info.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
             return o;
         }
 
@@ -391,6 +390,8 @@ namespace KiemDinh
         // Chạy một kiểu test trên tất cả card trong máy rồi gộp kết quả
         public static Outcome RunAll(Ctx x, int sec, string kind, Session s)
         {
+            const string again = ", lúc quét chưa có. Bấm Quét lại ở trang Cấu hình rồi chạy lại.";
+            if (s.Late != "") return new Outcome(Lv.None, "Vừa thấy thêm " + s.Late + again);
             string hidden = s.HiddenGpu;
             if (hidden != "") return new Outcome(Lv.None, "Chưa test được " + hidden + " vì card đang tắt hoặc thiếu driver. Bật lên, quét lại rồi chạy bài này.");
             var l = List(); var gone = s.Gpus.FirstOrDefault(g => g.IsDiscrete && l.Count(z => z.Name == g.Name) < s.Gpus.Count(z => z.Name == g.Name));
@@ -398,7 +399,7 @@ namespace KiemDinh
             var disc = l.Where(g => g.IsDiscrete).ToList(); var use = kind == "combo" ? (disc.Count > 0 ? disc : l).Take(1).ToList() : l;
             // card rời vừa bật lên: các bài đã chạy trước đó chưa kiểm nó, nên phải quét lại để làm lại từ đầu
             var extra = l.FirstOrDefault(g => g.IsDiscrete && l.Count(z => z.Name == g.Name) > s.Gpus.Count(z => z.Name == g.Name));
-            if (extra != null) return new Outcome(Lv.None, "Vừa thấy thêm " + extra.Name + ", lúc quét chưa có. Bấm Quét lại ở trang Cấu hình rồi chạy lại.");
+            if (extra != null) { s.Late = extra.Name; return new Outcome(Lv.None, "Vừa thấy thêm " + s.Late + again); }
             var txt = new List<string>(); var all = new Outcome(Lv.Pass, ""); double off = 0;
             if (kind != "combo") foreach (var n in s.Gpus.Where(g => !g.IsDiscrete).GroupBy(g => g.Name).Where(g => l.Count(z => z.Name == g.Key) < g.Count()).Select(g => g.Key))
                 all.Extra.Add(new Finding(Lv.Info, "Card tích hợp", "Chưa test được card tích hợp " + n, "Lúc quét có, lúc chạy bài này không còn thấy.") { Limit = true });
@@ -423,9 +424,9 @@ namespace KiemDinh
                     finally { hot = sen.MaxTemp; if (cpu != null) { cpu.Stop(); if (clk != null) clk.Dispose(); if (clk != null && o != null && o.Status == Lv.Pass) clk.AddTo(o, g.IsDiscrete); } }
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
-                if (o == null)      // bấm Dừng không được xóa lỗi và nhiệt độ đã thấy
+                if (hot >= 87) all.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(hot) + "°C", g.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
+                if (o == null)      // bấm Dừng không được xóa lỗi đã thấy
                 {
-                    if (hot >= 87) all.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(hot) + "°C", g.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
                     if (all.Status != Lv.Fail) { all.Status = Lv.None; txt.Insert(0, "Đã dừng giữa chừng."); }
                     break;
                 }
