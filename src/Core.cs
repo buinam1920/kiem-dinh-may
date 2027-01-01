@@ -14,6 +14,7 @@ namespace KiemDinh
     public class Finding
     {
         public Lv Level; public string Cat; public string Title; public string Detail;
+        public string Dev = "";   // mã PCI của card bị lỗi
         public bool Keep;     // quét lại cũng không được xóa
         public bool Limit;    // giới hạn của bài test, không phải lỗi máy
         public bool Soft;     // chỉ dựa vào dấu vết cũ trong Windows
@@ -60,7 +61,7 @@ namespace KiemDinh
         public string Title = "Máy chưa quét";
         public string Model = "PC", Serial = "";
         public bool IsLaptop, IsDesktop, Scanned;      // cả hai đều false: chưa biết loại máy
-        public bool OwnOk, LogOk;      // lần quét này có thật sự hỏi được chủ quản, đọc được nhật ký không
+        public bool OwnOk;      // lần quét này có thật sự hỏi được máy có thuộc công ty không
         public List<Row> Specs = new List<Row>();
         public List<Row> Raw = new List<Row>();
         public List<DiskInfo> Disks = new List<DiskInfo>();

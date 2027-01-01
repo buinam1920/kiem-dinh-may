@@ -208,7 +208,7 @@ namespace KiemDinh
         public static Outcome Disk(Ctx x, int sec, List<DiskInfo> disks)
         {
             var l = disks.Where(d => !d.External && d.Size > 0).ToList();
-            if (l.Count == 0) return new Outcome(Lv.None, "Không thấy ổ cứng trong máy.");
+            if (!disks.Any(d => !d.External)) return new Outcome(Lv.None, "Không thấy ổ cứng trong máy.");
             if (!Util.IsAdmin()) return new Outcome(Lv.None, "Cần mở app bằng quyền Admin để đọc thử ổ cứng.");
             var txt = new List<string>(); Lv worst = Lv.Pass; bool skipped = false;
             foreach (var d in disks.Where(q => !q.External && q.Size == 0)) { skipped = true; txt.Add(d.Model + ": Windows không báo dung lượng, chưa đọc thử được."); }

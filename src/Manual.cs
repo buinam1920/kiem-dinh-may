@@ -155,10 +155,11 @@ namespace KiemDinh
         // ---------- Cổng, sạc, mạng ----------
         static Dictionary<string, string> UsbNow()
         {
-            var d = new Dictionary<string, string>();
-            foreach (var o in Scanner.Q("SELECT DeviceID, Name FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\\\VID%'"))
+            var d = new Dictionary<string, string>(); var all = Scanner.Q("SELECT DeviceID, Name FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB%'");
+            if (all.Count == 0) return null;      // ít nhất phải có bộ điều khiển USB: rỗng là Windows không trả lời, không phải đã rút hết
+            foreach (var o in all)
             {
-                string id = Scanner.S(o, "DeviceID"); if (id.Contains("&MI_")) continue;
+                string id = Scanner.S(o, "DeviceID"); if (!id.StartsWith(@"USB\VID", StringComparison.OrdinalIgnoreCase) || id.Contains("&MI_")) continue;
                 using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + id)) d[id] = (k == null ? id : (k.GetValue("LocationInformation") ?? id).ToString()) + "|" + Scanner.S(o, "Name");
             } return d;
         }
@@ -171,7 +172,7 @@ namespace KiemDinh
             EventHandler tick = async (s, e) =>
             {
                 if (pow != null) { Native.POWER q; Native.GetSystemPowerStatus(out q); if (q.AC == 1) sawAc = true; if (q.AC == 0) sawBat = true; pow.Text = (q.AC == 1 ? "Đang cắm sạc" : "Đang dùng pin") + ", pin " + (q.Pct > 100 ? "?" : q.Pct.ToString()) + "%" + (sawAc && sawBat ? ". Nhận cắm và rút đúng" : ""); pow.Foreground = sawAc && sawBat ? Grn : Ink; }
-                if (loading) return; loading = true; var d = await Task.Run(() => UsbNow()); loading = false; if (stop) return; if (first == null) first = new HashSet<string>(d.Values.Select(v => v.Split('|')[0]));
+                if (loading) return; loading = true; var d = await Task.Run(() => UsbNow()); loading = false; if (stop || d == null) return; if (first == null) first = new HashSet<string>(d.Values.Select(v => v.Split('|')[0]));
                 foreach (var v in d.Values) { var f = v.Split('|'); if (!first.Contains(f[0])) seen[f[0]] = f[1]; } foreach (var g in first.ToList()) if (!d.Values.Any(v => v.Split('|')[0] == g)) first.Remove(g);
                 usb.Text = seen.Count == 0 ? "Chưa thấy thiết bị nào mới cắm" : "Đã nhận ở " + seen.Count + " cổng khác nhau"; usb.Foreground = seen.Count == 0 ? Ink : Grn; list.Text = string.Join("\n", seen.Select(z => z.Value + " (" + z.Key + ")").ToArray());
             }; tm.Tick += tick; tm.Start(); tick(null, null); leave = () => { stop = true; tm.Stop(); };
@@ -190,7 +191,7 @@ namespace KiemDinh
         }
         UIElement BodyList()
         {
-            if (S.IsLaptop) return Bullets("Bản lề: mở đóng chậm, không kêu, không hở mép màn.", "Vỏ: không phồng dưới touchpad hay bàn phím (pin phồng rất nguy hiểm).", "Ốc dưới đáy: đủ ốc, không toét đầu (dấu hiệu từng sửa).", "Quạt: không kêu lạch cạch khi chạy tải.", "Cạnh và cổng: không có vết vào nước, rỉ sét.", "Tem và số serial dưới đáy khớp với: " + (S.Serial == "" ? "(không đọc được)" : S.Serial));
+            if (!S.IsDesktop) return Bullets((S.IsLaptop ? "" : "Nếu là laptop, xem các điểm dưới đây; máy bàn thì mở nắp thùng xem tụ phồng, vết cháy. ") + "Bản lề: mở đóng chậm, không kêu, không hở mép màn.", "Vỏ: không phồng dưới touchpad hay bàn phím (pin phồng rất nguy hiểm).", "Ốc dưới đáy: đủ ốc, không toét đầu (dấu hiệu từng sửa).", "Quạt: không kêu lạch cạch khi chạy tải.", "Cạnh và cổng: không có vết vào nước, rỉ sét.", "Tem và số serial dưới đáy khớp với: " + (S.Serial == "" ? "(không đọc được)" : S.Serial));
             return Bullets("Mở nắp thùng: không có tụ phồng, vết cháy, bụi dày.", "Card: ốc không toét, tem còn, quạt quay đều, không võng.", "Nguồn: xem tem ghi rõ hãng và số W, không dùng nguồn vô danh.", "Quạt không kêu lạch cạch khi chạy tải.", "Chân cắm HDMI/DisplayPort không rỉ sét (dấu hiệu card đào để nơi ẩm).");
         }
     }

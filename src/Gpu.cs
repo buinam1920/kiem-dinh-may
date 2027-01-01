@@ -13,8 +13,9 @@ namespace KiemDinh
 {
     public class GpuAdapter
     {
-        public int Index; public string Name; public ulong Dedicated; public uint Vendor; public uint LuidLo; public int LuidHi;
+        public int Index; public string Name; public ulong Dedicated; public uint Vendor, Device; public uint LuidLo; public int LuidHi;
         public int Uma = -1;     // 1: dùng chung RAM (card tích hợp), 0: card rời, -1: không hỏi được
+        public string Dev { get { return "VEN_" + Vendor.ToString("X4") + "&DEV_" + Device.ToString("X4"); } }
         public bool IsDiscrete { get { return Uma == 0 || Uma < 0 && Dedicated >= (900UL << 20); } }
     }
 
@@ -137,7 +138,7 @@ namespace KiemDinh
                         if (F<DDesc>(a, 10)(a, d) < 0) continue;
                         uint* u = (uint*)(d + 256); ulong* m = (ulong*)(d + 272); uint* t = (uint*)(d + 296);
                         if ((t[2] & 2) != 0 || u[0] == 0x1414) continue;       // bỏ bộ vẽ phần mềm của Windows
-                        var g = new GpuAdapter { Index = (int)i, Name = new string((char*)d).Trim(), Vendor = u[0], Dedicated = m[0], LuidLo = t[0], LuidHi = (int)t[1] };
+                        var g = new GpuAdapter { Index = (int)i, Name = new string((char*)d).Trim(), Vendor = u[0], Device = u[1], Dedicated = m[0], LuidLo = t[0], LuidHi = (int)t[1] };
                         if (!l.Any(z => z.LuidLo == g.LuidLo && z.LuidHi == g.LuidHi)) l.Add(g);
                     }
                     finally { Marshal.Release(a); }

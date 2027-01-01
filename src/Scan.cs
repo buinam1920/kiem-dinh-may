@@ -340,7 +340,7 @@ namespace KiemDinh
                 string why = c == 22 ? "Card đang bị tắt trong Device Manager." : "Card chưa có driver hoặc driver lỗi" + (c == 0 ? "." : " (mã " + c + ").");
                 // Ryzen kèm card rời đang chạy tốt: phần AMD không dùng được chỉ là card tích hợp
                 bool minor = !nv && !arc && (!amd || disc && !Discrete(n));
-                if (c == 43 && !minor) { s.ScanFindings.Add(new Finding(Lv.Fail, "Card đồ họa", "Card đồ họa báo lỗi 43: " + n, "Windows đã ngắt card vì nó báo hỏng.")); s.HiddenGpu = n; }
+                if (c == 43 && !minor) { s.ScanFindings.Add(new Finding(Lv.Fail, "Card đồ họa", "Card đồ họa báo lỗi 43: " + n, "Windows đã ngắt card vì nó báo hỏng.") { Dev = part[1].Substring(0, 17).ToUpperInvariant() }); s.HiddenGpu = n; }
                 else if (minor) s.ScanFindings.Add(new Finding(Lv.Info, "Card đồ họa", "Card tích hợp không hoạt động: " + n, why));
                 else Hide(s, n, why);
             }
@@ -416,9 +416,9 @@ namespace KiemDinh
             var e = ReadEvents(DateTime.Now.AddDays(-30)); var F = s.ScanFindings;
             try { using (var r = new EventLogReader(new EventLogQuery("System", PathType.LogName))) using (var f = r.ReadEvent()) if (f != null && f.TimeCreated.HasValue) e.Days = (DateTime.Now - f.TimeCreated.Value).TotalDays; }
             catch { }
-            s.LogOk = e.Bad == 0 && e.Days >= 0; s.Raw.Add(new Row("Lịch sử lỗi 30 ngày", "phần cứng nặng " + e.WheaFatal + ", phần cứng tự sửa " + e.WheaFixed + ", treo driver card " + e.Gpu + ", màn hình xanh " + e.Bsod + ", mất nguồn " + e.Power));
+            s.Raw.Add(new Row("Lịch sử lỗi 30 ngày", "phần cứng nặng " + e.WheaFatal + ", phần cứng tự sửa " + e.WheaFixed + ", treo driver card " + e.Gpu + ", màn hình xanh " + e.Bsod + ", mất nguồn " + e.Power));
             if (e.Days >= 0) s.Raw.Add(new Row("Nhật ký Windows có từ", Math.Round(e.Days) + " ngày trước"));
-            if (e.Bad > 0 || e.Days < 0) F.Add(new Finding(Lv.Info, "Lịch sử lỗi", "Không đọc được đầy đủ nhật ký Windows", "Dựa vào các bài chạy tải để kết luận."));
+            if (e.Bad > 0 || e.Days < 0) F.Add(new Finding(Lv.Info, "Lịch sử lỗi", "Không đọc được đầy đủ nhật ký Windows", "Dựa vào các bài chạy tải để kết luận.") { Limit = true });
             else if (e.Days < 3) F.Add(new Finding(Lv.Warn, "Lịch sử lỗi", "Nhật ký Windows mới có " + Math.Round(e.Days, 1) + " ngày", "Máy vừa cài lại Windows hoặc vừa bị xóa nhật ký, nên không thấy được lỗi cũ. Bắt buộc chạy đủ phần Chạy tải."));
             if (e.WheaFatal > 0) F.Add(new Finding(Lv.Fail, "Lịch sử lỗi", "Windows đã ghi " + e.WheaFatal + " lỗi phần cứng nặng", "Trong 30 ngày gần đây. Liên quan CPU, RAM, main hoặc card."));
             if (e.WheaFixed > 0) F.Add(new Finding(Lv.Warn, "Lịch sử lỗi", "Có " + e.WheaFixed + " lỗi phần cứng tự sửa được", "Chưa chắc hỏng, nhưng nên chạy tải mức Kỹ."));
@@ -437,7 +437,7 @@ namespace KiemDinh
             s.OwnOk = cs != null && o.Contains("AzureAdJoined");
             if (dom || Regex.IsMatch(o, @"(AzureAdJoined|EnterpriseJoined|DomainJoined)\s*:\s*YES") || Regex.IsMatch(o, @"(?m)^\s*MdmUrl\s*:\s*http"))
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Nguồn gốc", "Máy đang thuộc quản lý của một công ty", "Có thể bị khóa từ xa sau khi mua. Yêu cầu người bán gỡ khỏi tổ chức và cài lại Windows trước mặt.") { Own = true });
-            else if (!s.OwnOk) s.ScanFindings.Add(new Finding(Lv.Info, "Nguồn gốc", "Không kiểm được máy có thuộc công ty không", "Vào Settings, Accounts, Access work or school: phải trống."));
+            else if (!s.OwnOk) s.ScanFindings.Add(new Finding(Lv.Info, "Nguồn gốc", "Không kiểm được máy có thuộc công ty không", "Vào Settings, Accounts, Access work or school: phải trống.") { Limit = true });
             var dirs = new[] { Environment.SystemDirectory, Environment.GetFolderPath(Environment.SpecialFolder.SystemX86) };
             if (dirs.Any(d => File.Exists(Path.Combine(d, "rpcnet.exe")) || File.Exists(Path.Combine(d, "rpcnetp.exe"))))
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Nguồn gốc", "Có phần mềm chống trộm Absolute/Computrace", "Chủ cũ có thể khóa máy từ xa. Yêu cầu giấy tờ mua bán rõ ràng.") { Own = true });
