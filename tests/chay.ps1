@@ -34,6 +34,11 @@ foreach ($k in 'cpu', 'ram', 'vram', 'gpu', 'nowmi') {
     if (!$p.WaitForExit(90000)) { $p.Kill(); $p.WaitForExit() }
     if ($p.ExitCode -eq $want) { "ĐÚNG  tạo lỗi $k" } else { $bad++; "SAI   tạo lỗi $k (mã $($p.ExitCode), cần $want)" } }
 
-if ($Anh) { $d = New-Copy 'chup' $exe; & "$PSScriptRoot\chup.ps1" "$d\KiemDinhMay.exe" "$d\anh"; "Ảnh: $d\anh" }
+if ($Anh) {
+    $d = New-Copy 'chup' $exe
+    & "$PSScriptRoot\chup.ps1" "$d\KiemDinhMay.exe" "$d\anh"
+    python "$PSScriptRoot\ghep-anh.py" "$root\dist\anh" "$d\anh" "$tmp\laptop\anh" "$tmp\sac\anh"
+    if ($LASTEXITCODE) { $bad++; "SAI   ghep-anh.py" } else { "Ảnh: $root\dist\anh" }
+}
 if (Get-ChildItem $tmp -Recurse -Filter 'loi-app*') { $bad++; "SAI   có loi-app.txt" }
 if ($bad) { "CÓ $bad MỤC CẦN XEM"; exit 1 } else { "TẤT CẢ ĐÚNG" }
