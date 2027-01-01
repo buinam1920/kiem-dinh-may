@@ -1,0 +1,40 @@
+nvme 0/5/0 -> Pass | còn 95% tuổi thọ, chạy 3000 giờ, đã ghi 10.2 TB, 40°C.
+nvme 0/85/0 -> Warn | còn 15% tuổi thọ, chạy 3000 giờ, đã ghi 10.2 TB, 40°C.
+nvme 0/5/3 -> Fail | còn 95% tuổi thọ, chạy 3000 giờ, đã ghi 10.2 TB, 40°C, 3 LỖI DỮ LIỆU.
+nvme 4/5/0 -> Fail | còn 95% tuổi thọ, chạy 3000 giờ, đã ghi 10.2 TB, 40°C, ổ BÁO ĐỘNG (mã 4).
+nvme 2/5/0 -> Warn | còn 95% tuổi thọ, chạy 3000 giờ, đã ghi 10.2 TB, 40°C, ổ BÁO ĐỘNG (mã 2).
+ata m3 -> Pass | chạy 12000 giờ, 0 sector đã thay, 0 sector chờ thay, 0 sector không đọc được.
+ata m3 -> Fail | chạy 12000 giờ, 0 sector đã thay, 8 sector chờ thay, 0 sector không đọc được.
+ata m4 -> Warn | không rõ tuổi thọ, chạy 500 giờ, 2 sector đã thay, 0 sector chờ thay.
+pin 40000 52000 -> Warn Pin đã chai, còn 77%
+pin 60000 52000 -> Pass Pin tốt, còn 100%
+pin 20000 52000 -> Warn Pin chai nặng, còn 38%
+ata m3 -> None | ổ không đưa đủ chỉ số để kết luận.
+ata m4 -> None | ổ không đưa đủ chỉ số để kết luận.
+giau card -> None
+chay lai -> Pass | Không nên mua
+sach -> Đạt, có thể mua
+cong ty -> Chưa được trả tiền
+kernel1 khac nhau: 8
+event -> WheaFatal : 0
+WheaFixed : 0
+Gpu       : 0
+Bsod      : 0
+Power     : 1
+Bad       : 0
+Days      : -1
+sau chay lai Shown -> Fail
+pin phong -> Không nên mua
+card bien mat (roi=True) -> None | Card rời biến mất giữa chừng: RTX 3060
+ata m0 -> Pass | chạy 12000 giờ, 0 sector đã thay, 0 sector chờ thay.
+ata m4 -> Warn | còn khoảng 0% tuổi thọ, chạy 500 giờ, 0 sector đã thay, 0 sector chờ thay.
+bus 7 ngoai=True
+bus 12 ngoai=True
+bus 14 ngoai=True
+bus 15 ngoai=True
+bus 17 ngoai=False
+bus 11 ngoai=False
+bus 13 ngoai=False
+bus 8 ngoai=False
+if (dom || Regex.IsMatch(o, @"(AzureAdJoined|EnterpriseJoined|DomainJoined)\s*:\s*YES") || Regex.IsMatch(o, @"(?m)^\s*MdmUrl\s*:\s*http"))
+mdm: True False False

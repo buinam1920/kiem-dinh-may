@@ -1,3 +1,4 @@
 src/obj/
 dist/
 __pycache__/
+tests/tam/

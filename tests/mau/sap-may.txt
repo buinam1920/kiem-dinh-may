@@ -1,0 +1,21 @@
+sap, chua doc duoc serial: n=1 Warn/True/Có thể máy này từng sập khi đang chạy bài: CPU file=dang-test-MAY_SER1.txt
+doc duoc: n=1 Fail/False/Máy tự tắt hoặc khởi động lại khi đang chạy bài: CPU file=sap-may-MAY_SER1.txt
+mem roi bo qua: n=0  file=sap-may-MAY_SER1.txt
+serial doc lai duoc van bao: n=1 Fail/False/Máy tự tắt hoặc khởi động lại khi đang chạy bài: CPU file=sap-may-MAY_SER1.txt
+may khac S2: n=0  file=sap-may-MAY_SER1.txt
+bo qua: n=0  file=
+ghi luc trong serial, gio co S1: n=1 Warn/True/Có thể máy này từng sập khi đang chạy bài: CPU file=dang-test-MAY_.txt
+bo qua, file con: n=0  file=dang-test-MAY_.txt
+S4 chac, S3 cua may khac: n=1 Fail/False/Máy tự tắt hoặc khởi động lại khi đang chạy bài: CPU file=sap-may-MAY_SER3.txt,sap-may-MAY_SER4.txt
+S3 dong dot ngot: n=1 Warn/False/Lần trước app bị đóng đột ngột khi đang chạy bài: CPU file=sap-may-MAY_SER3.txt,sap-may-MAY_SER4.txt
+file hong khong lam mat cai khac: n=1 Warn/False/Lần trước app bị đóng đột ngột khi đang chạy bài: CPU file=sap-may-MAY_SER3.txt,sap-may-MAY_SER4.txt,sap-may-hong.txt
+hai may cung ten, cung thieu serial: n=0  file=dang-test-MAY_.txt
+serial mac dinh: n=0  file=dang-test-MAY_.txt
+khop mem khong sua file: n=1 Warn/True/Có thể máy này từng sập khi đang chạy bài: CPU file=dang-test-MAY_SER5.txt
+ve dung may: n=1 Fail/False/Máy tự tắt hoặc khởi động lại khi đang chạy bài: CPU file=sap-may-MAY_SER5.txt
+con sot: n=0  file=
+khong serial ghi: ten=dang-test-MAY_SO.txt
+xong: ten=
+khong serial: n=1 Warn/True/Có thể máy này từng sập khi đang chạy bài: CPU file=dang-test-MAY_123.txt
+xac nhan dung may: n=1 Fail/False/Máy tự tắt hoặc khởi động lại khi đang chạy bài: CPU file=dang-test-MAY_123.txt
+do toi tat: n=0  file=

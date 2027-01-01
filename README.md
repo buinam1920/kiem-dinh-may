@@ -28,3 +28,4 @@ Nếu máy sập khi đang chạy tải, lần mở sau app tự báo lỗi đó
 `powershell -ExecutionPolicy Bypass -File build.ps1` (cần Python + Pillow, trình biên dịch có sẵn của Windows, cú pháp C# 5).
 Tự kiểm: `KiemDinhMay.exe --selftest --sec=8 --only=cpu,ram,vram,gpu --inject=cpu|ram|vram|gpu|nowmi --out=kq.txt`.
 `--inject` cố tình tạo lỗi để chắc rằng app bắt được.
+Kiểm tra toàn bộ: `tests/chay.ps1`. Việc đang dở và điều chưa kiểm chứng: `docs/TIEP-TUC.md`.

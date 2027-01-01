@@ -66,7 +66,7 @@ namespace KiemDinh
             if (fill && pct <= 100) { if (low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct; }
             if (ac && bat) Ok = true;
             return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
-                : fill ? ", đang nạp" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc" : "") + (Ok && !Bad ? ". Sạc hoạt động đúng" : "");
+                : fill ? ", đang nạp" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc" : "") + (Ok && on && !Bad ? ". Sạc hoạt động đúng" : "");
         }
     }
 
@@ -166,7 +166,7 @@ namespace KiemDinh
             var l = new List<Finding>();
             l.AddRange(Carry);
             l.AddRange(ScanFindings);
-            var port = C("ports"); if (NeedCharge && !Charged && !Desk && port.Done && port.Status != Lv.Fail) l.Add(new Finding(Lv.Info, "Sạc", "Chưa thử được sạc pin", "App chưa thấy pin nạp điện khi cắm sạc.") { Limit = true });
+            var port = C("ports"); if (NeedCharge && !Charged && !Desk && Swell != 2 && port.Done && port.Status != Lv.Fail) l.Add(new Finding(Lv.Info, "Sạc", "Chưa thử được sạc pin", "App chưa thấy pin nạp điện khi cắm sạc.") { Limit = true });
             const string stop = "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."; bool puff = C("body").Choice.StartsWith("Pin phồng");
             if (Swell == 2 && !puff) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", stop));
             foreach (var c in Checks)

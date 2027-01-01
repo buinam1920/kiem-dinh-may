@@ -1,0 +1,249 @@
+---- vong 3
+smart fail->pass: Fail | Không nên mua
+smart pass->khong doc: Pass extra=1
+bo qua card: Đạt, có thể mua
+quet lai sau bo qua: gpu=Pass | Đạt, có thể mua
+arc A770=True B580=True HD620=False iArc=False
+dung cpu: None Đã dừng giữa chừng.
+---- vong 4
+rel bus11 m4 wear=0 re=0 wr=0 -> Warn nowear=True | không rõ tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
+rel bus11 m4 wear=0 re=12 wr=0 -> Fail nowear=False | không rõ tuổi thọ, chạy 500 giờ, 12 lỗi đọc ghi không sửa được.
+rel bus11 m4 wear= re=12 wr= -> Fail nowear=False | không rõ tuổi thọ, chạy 500 giờ, 12 lỗi đọc ghi không sửa được.
+rel bus11 m4 wear= re=0 wr=0 -> None nowear=False | 
+rel bus11 m4 wear=30 re=0 wr=0 -> Pass nowear=False | còn 70% tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
+rel bus11 m4 wear=85 re=0 wr=0 -> Warn nowear=False | còn 15% tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
+rel bus17 m4 wear=0 re=0 wr=0 -> Pass nowear=False | còn 100% tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
+rel bus8 m4 wear=0 re=0 wr=0 -> Warn nowear=True | không rõ tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
+rel bus11 m3 wear= re=0 wr=0 -> Pass nowear=False | chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
+rel bus11 m3 wear= re= wr= -> None nowear=False | 
+rel bus11 m3 wear= re= wr=2 -> Fail nowear=False | chạy 500 giờ, 2 lỗi đọc ghi không sửa được.
+cau hinh nhu cu: match=Pass
+cau hinh doi: match=None
+card mat, quet 2 lan: 1 Card rời biến mất giữa chừng: RTX 3060
+hoi pin khi chua ro: True
+may ban: False
+laptop: True
+ram it: Đạt, có thể mua | Đã làm hết các mục kiểm được và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test. Lưu ý: mới kiểm được 30% RAM.
+---- vong 5
+cong ty, lan sau khong hoi duoc: Chưa được trả tiền
+cong ty, lan sau da go: Quét nhanh: chưa thấy lỗi
+WHEA giu, khong trung: Không nên mua n=1
+loi 43 roi chay lai: Fail Card đồ họa báo lỗi 43: RTX
+AMD: True True True False False
+o size 0: None Cần mở app bằng quyền Admin để đọc thử ổ cứng.
+pin y nhu moi: Pass Còn giữ được 50 / 50 Wh. Số liệu như pin mới tinh, có thể pin không tự báo đúng.
+---- vong 6
+loi 43, card KHAC chay: Không nên mua
+loi 43, chinh card do chay lai: Warn
+sap may, lan sau mat serial: Không nên mua serial=S1
+treo 3 -> 1: 1 Fail Card đồ họa đã treo 3 đợt
+xoa log giu, card da bat thi bo: Có 2 lần màn hình xanh
+giu loai may: True
+khong hoi duoc chu: Đạt, có thể mua | Đã làm hết các mục kiểm được và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test. Lưu ý: không kiểm được máy có thuộc công ty không.
+usb thay: 1
+usb khi WMI hong: True
+card that: Intel(R) HD Graphics 620 VEN_8086&DEV_5916
+---- vong 7
+WDC WDS500G2B0A -> Warn | không rõ tuổi thọ, 0 sector đã thay.
+INTEL SSDSC2KW512G8 -> Warn | còn khoảng 15% tuổi thọ, 0 sector đã thay.
+Samsung SSD 860 EVO 500GB -> Pass | còn khoảng 93% tuổi thọ, 0 sector đã thay.
+CT500MX500SSD1 -> Warn | còn khoảng 10% tuổi thọ, 0 sector đã thay.
+KINGSTON SA400S37240G -> Pass | còn khoảng 60% tuổi thọ, 0 sector đã thay.
+XYZ SSD -> Warn | không rõ tuổi thọ, 0 sector đã thay.
+smart warn->pass->pass: extra=1 Ổ cứng có cảnh báo
+khong ro -> doc duoc: extra=0
+warn -> khong doc duoc: Warn extra=0
+pin yeu -> may noi tot: extra=1
+nhat ky: Có 2 lần màn hình xanh
+hai o khac ten: 2
+---- vong 8
+Samsung SSD 860 EVO 500GB -> None | còn khoảng 93% tuổi thọ, nhưng ổ không đưa đủ chỉ số để kết luận.
+chay lai 2 lan: Pass CPU nóng tới 96°C (lần chạy trước) | warns=1
+bam dung: None CPU nóng tới 96°C (lần chạy trước)
+warn khong tieu de: RAM: có vấn đề nhẹ (lần chạy trước)
+van warn thi khong trung: 0
+pass: 1
+tung chon may ban, gio co pin: pin=None hoi=True laptop=True
+tung chon may ban, van khong ro: pin=NA ban=True
+may ban, cam UPS: pin=Warn ban=False hoi=True sure=False
+UPS da tra loi may ban, quet lai: pin=NA ban=True extra=0
+mat card: gpu=None Card nóng tới 92°C (lần chạy trước) | scan=Card rời biến mất giữa chừng: RTX A
+Đã làm hết các mục kiểm được và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test. Lưu ý: chưa test được card tích hợp Intel.
+chac roi mat serial: 1 Fail S1
+co the, gio ro la may khac: 0
+laptop that khong pin: Warn Laptop không nhận pin
+ram mat WMI: 7.9 GB, không đọc được số thanh
+---- vong 9
+ram 16/7.9/8 -> x (Windows dùng được 7.9 GB) | Windows chỉ dùng được 7.9 GB trong 16 GB RAM
+ram 16/15.8/8 -> x | khong bao
+ram 32/27.6/4 -> x (Windows dùng được 28 GB) | khong bao
+ram 16/11.7/4 -> x (Windows dùng được 11.7 GB) | khong bao
+ram 16/13.7/2 -> x (Windows dùng được 13.7 GB) | khong bao
+ram 16/7.4/8 -> x (Windows dùng được 7.4 GB) | Windows chỉ dùng được 7.4 GB trong 16 GB RAM
+ram 16/11.7/4 -> x (Windows dùng được 11.7 GB) | khong bao
+ram 16/7.9/8 -> x (Windows dùng được 7.9 GB) | khong bao
+serial 'To be filled by O.E.M.' -> ''
+serial 'System Serial Number' -> ''
+serial 'Default string' -> ''
+serial '00000000' -> ''
+serial '0123456789' -> ''
+serial 'None' -> ''
+serial '' -> ''
+serial 'PF2X9K1Z' -> 'PF2X9K1Z'
+serial '9S717K412ZK7' -> '9S717K412ZK7'
+serial '5CD1234ABC' -> '5CD1234ABC'
+phong: Pin phồng, có nguy cơ cháy nổ: ngừng sạc, tắt máy, không kiểm tra tiếp. Có 1 lỗi nặng. Chỉ cân nhắc nếu người bán sửa xong rồi cho kiểm tra lại từ đầu. | Ngoại hình: pin phồng - Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin.
+card chap chon: 1
+---- vong 10
+KINGSTON SA400S37240G -> Pass | còn khoảng 90% tuổi thọ, 0 sector đã thay, 0 sector không đọc được.
+KINGSTON SA400S37240G -> Warn | còn khoảng 90% tuổi thọ, 0 sector đã thay, 3 sector không đọc được.
+Samsung SSD 860 -> Warn | còn khoảng 10% tuổi thọ.
+mat o: Ổ cứng biến mất giữa chừng: HDD B
+quet them: 1
+mat 1 trong 2 o cung ten: 1
+khong doc duoc o nao: 0
+rut USB: 0
+pin: Còn giữ được 50 / 50 Wh. Số liệu như pin mới tinh, có thể pin không tự báo đúng.
+pin phong: Còn giữ được 50 / 50 Wh. Số liệu như pin mới tinh, có thể pin không tự báo đúng. | co 'rut sac': False
+UPS quet lai con dong pin: 0
+---- vong 11
+rel bus11 m4 wear=95 re= wr=0 -> Warn nowear=False | còn 5% tuổi thọ, chạy 500 giờ, không rõ số lỗi đọc.
+rel bus11 m4 wear=50 re= wr=0 -> None nowear=False | 
+rel bus17 m4 wear=95 re= wr= -> Warn nowear=False | còn 5% tuổi thọ, chạy 500 giờ, không rõ số lỗi đọc.
+rel bus11 m4 wear=95 re=0 wr=0 -> Warn nowear=False | còn 5% tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
+A+B, rong, A: Ổ cứng biến mất giữa chừng: B
+A, rong, A: 0
+mat 1 trong 2 card: Card rời biến mất giữa chừng: RTX A
+mot lan sap, hai ten file: 1 C:\x\sap-may-M_S1.txt
+Vega: False False True True True True
+pin tut nhanh, quet lai: Pin tụt nhanh khi dùng thử
+---- vong 12
+card: AMD Radeon 530=True AMD Radeon(TM) 520=True AMD Radeon 540X Series=True Radeon RX550/550 Series=True AMD FirePro W5170M=True Radeon 625=True AMD Radeon 610M=False AMD Radeon 660M=False AMD Radeon 780M Graphics=False AMD Radeon(TM) Graphics=False AMD Radeon(TM) Vega 8 Graphics=False
+du: Đã kiểm tra đủ và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test.
+khong xem duoc o: Mua được nếu giảm giá | Đã làm hết các mục kiểm được, chưa thấy lỗi nặng nhưng CHƯA biết sức khỏe ổ cứng. Hãy tính sẵn tiền thay ổ. Có 1 điểm nên dùng để trả giá.
+pin: Pass Pin tốt, còn 100%
+pin tut: Warn Windows báo pin còn 100%
+card khi WMI hong: 1
+---- vong 13
+card cu: AMD Radeon R5 Graphics=False AMD Radeon(TM) R7 Graphics=False AMD Radeon HD 8610G=False AMD Radeon R9 M370X=True AMD Radeon R7 M260=True AMD Radeon HD 7670M=True AMD Radeon R7 200 Series=True
+khong Admin: Chưa kiểm tra đủ | Còn 2 mục chưa kiểm tra. Chưa nên trả tiền. Chỉ còn phần ổ cứng, cần quyền Admin. Người bán không cho thì coi như chưa biết ổ tốt hay hỏng, hãy tính sẵn tiền thay ổ.
+chua ro loai: do duoc.
+laptop: do duoc. Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.
+card tich hop mat: Pass Chưa test được card tích hợp Intel Mat Tich limit=True
+giu khi chay pin: Card nóng tới 95°C
+---- vong 14
+Samsung SSD 860 -> Warn | còn khoảng 95% tuổi thọ, 0 sector đã thay, 0 sector không đọc được, 4 lần đọc ghi lỗi không sửa được.
+XYZ SSD -> Warn | không rõ tuổi thọ, 0 sector đã thay, 0 sector không đọc được.
+Samsung SSD 860 -> Pass | còn khoảng 95% tuổi thọ, 0 sector đã thay, 0 sector không đọc được.
+iGPU mat sau quet lai: Chưa test được card tích hợp Intel limit=True
+quet them: 1
+iGPU tro lai: 0
+Good, roi [None Chưa đọc được hết Không rõ độ hao mòn của ổ cứng] -> Pass Ổ cứng khỏe | Mọi ổ đều Good | extra= past=
+Good, roi [Warn Không rõ độ hao mòn của ổ cứng ] -> Pass Ổ cứng khỏe | Mọi ổ đều Good | extra= past=
+Good, roi [Warn Ổ cứng có cảnh báo ] -> Warn Ổ cứng có cảnh báo |  | extra= past=
+Good, roi [Fail Ổ cứng sắp hỏng ] -> Fail Ổ cứng sắp hỏng |  | extra= past=
+Good, roi [None x Ổ cứng đã hao mòn] -> Pass Ổ cứng khỏe | Mọi ổ đều Good | extra=Ổ cứng đã hao mòn past=
+tieu de: Các chỉ số khác của ổ bình thường
+dung: None Đã dừng giữa chừng.
+---- vong 15
+RTX bi tat: gpu=None vram=None
+doi thu tu card: gpu=Pass
+doi thu tu o: disk=Pass
+card muon, chay lai: None Vừa thấy thêm RTX, lúc quét chưa có. Bấm Quét lại ở trang Cấu hình rồi chạy lại.
+quet lai khong thay: Card rời biến mất giữa chừng: RTX late=[]
+quet them: 1
+quet lai thay: n=0 vram=None
+rel bus17 m4 wear=5 re=0 wr= -> Pass nowear=False | còn 95% tuổi thọ, chạy 500 giờ, 0 lỗi đọc không sửa được, không rõ số lỗi ghi.
+---- vong 16
+pin [22500 0] -> Warn | Pin chai nặng, còn 45% | Còn giữ được 22 / 50 Wh, 9 lần sạc. Nên tính tiền thay pin khi trả giá. Mới đọc được 1/2 viên pin. | Rút sạc dùng thử vài phút, xem pin tụt nhanh không.
+pin [0 48000] -> None | Chưa đọc được hết các viên pin | Còn giữ được 48 / 50 Wh, 9 lần sạc. Mới đọc được 1/2 viên pin. | Rút sạc dùng thử vài phút, xem pin tụt nhanh không.
+pin [0 0] -> Warn | Pin có thể đã chết | Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá. | 
+pin [48000 47000] -> Pass | Pin tốt, còn 94% | Còn giữ được 48 / 50 Wh, 9 lần sạc. Còn giữ được 47 / 50 Wh, 9 lần sạc. | 
+HDD wear rac: Pass worn=False
+tung loi: Lần này chưa thấy lỗi | Không nên mua
+doi thu tu cau hinh: match=Pass
+card: Intel(R) HD Graphics 620 uma=1 slot=0.2.0
+card la: không mở được card
+---- vong 17
+hai vien, mot an -> None Chưa đọc được hết các viên pin | Info Còn 1 viên pin chưa đọc được
+truoc Pin tot, sau thieu 1 vien -> None Chưa đọc được hết các viên pin | Info Còn 1 viên pin chưa đọc được;Info Lần quét trước: Pin tốt, còn 96%
+hai vien, mot chet -> None Chưa đọc được hết các viên pin | Warn Một viên pin có thể đã chết
+truoc chai, sau thieu -> None Chưa đọc được hết các viên pin | Info Còn 1 viên pin chưa đọc được;Warn Pin chai nặng, còn 50%
+tu cham Pin on, quet lai -> Pass Pin ổn | Info Còn 1 viên pin chưa đọc được
+ket luan: Đạt, có thể mua | Đã làm hết các mục kiểm được và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test. Lưu ý: còn 1 viên pin chưa đọc được.
+truoc thieu, sau du -> Pass Pin tốt, còn 94% | 
+hai o: Ổ đọc chậm bất thường: SSD 500GB;Ổ đọc chậm bất thường: SSD 250GB (lần chạy trước)
+nhiet khong trung: 1
+vua chay da dung: full=False
+chay 4 giay: full=True
+---- vong 18
+mot pin chet -> Warn Pin có thể đã chết | 
+    tieu de=Pin có thể đã chết |  | Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá.
+truoc tot, sau chet -> Warn Pin có thể đã chết | 
+    tieu de=Pin có thể đã chết |  | Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá.
+thieu truong: 
+hai vien, mot thieu truong -> None Chưa đọc được hết các viên pin | Info Còn 1 viên pin chưa đọc được
+    tieu de=Chưa đọc được hết các viên pin |  | Còn giữ được 45 / 50 Wh. Mới đọc được 1/2 viên pin.
+Pin on, powercfg loi -> Pass Pin ổn | Info Còn 1 viên pin chưa đọc được
+    tieu de=Pin ổn |  | Còn giữ được 48 / 50 Wh, 9 lần sạc. Mới đọc được 1/2 viên pin.
+roi mat 1 vien -> Pass Pin tốt, còn 96% | 
+    tieu de=Pin tốt, còn 96% | Một viên pin biến mất giữa chừng | Còn giữ được 48 / 50 Wh, 9 lần sạc.
+    quet them: 1
+chet 1, tu cham on -> Pass Pin ổn | Warn Một viên pin có thể đã chết
+    tieu de=Dùng thử pin ổn |  | Còn giữ được 48 / 50 Wh, 9 lần sạc. Mới đọc được 1/2 viên pin.
+bo luu dien -> NA Máy bàn, không có pin | 
+    tieu de=Máy bàn, không có pin |  | Còn giữ được 48 / 50 Wh, 9 lần sạc. Mới đọc được 1/2 viên pin.
+cam bien 2 card trung ten: ok
+---- vong 19
+pin 2% -> yeu=True best=2 | Warn Pin chai nặng, còn 2% | Còn giữ được 1 / 50 Wh. Nên tính tiền thay pin khi trả giá. Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.
+full=0, thieu design -> yeu=True best=0 | Warn Pin có thể đã chết | Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá. Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.
+ca hai = 0 -> yeu=True best=0 | None Khong doc duoc | Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.
+thieu ca hai -> yeu=False best=-1 | None Khong doc duoc | Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.
+hai vien 2%+90% -> yeu=False best=90 | Warn Pin chai nặng, còn 2% | Còn giữ được 1 / 50 Wh. Còn giữ được 45 / 50 Wh. Nên tính tiền thay pin khi trả giá.
+chet roi tot -> yeu=True best=96 | Pass Pin tốt, còn 96% | Còn giữ được 48 / 50 Wh. Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.
+thieu 1 vien chua cham, powercfg loi -> None Khong doc duoc | Info Còn 1 viên pin chưa đọc được
+bao cao: D&#249;ng thử pin ổn.
+---- vong 20
+pin 90% -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc lên trên 30% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: []
+pin 2% -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
+0/0 -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
+0/0 roi cham Pin on -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc lên trên 30% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: []
+   noi: 
+cham mat pin -> du dien: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | 3%: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | khong pin: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | khong ro: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.]
+95% roi 0/0 -> None Khong doc duoc | Info Lần quét trước: Pin tốt, còn 95%
+   ket luan: Quét nhanh: chưa thấy lỗi
+  rut sac -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
+0/0 roi 92% -> Pass Pin tốt, còn 92% | 
+  rut sac -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc lên trên 30% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: []
+2% roi 92% -> Pass Pin tốt, còn 92% | Warn Pin chai nặng, còn 2%
+  rut sac -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
+95% roi powercfg loi -> Pass Pin tốt, còn 95% | 
+---- vong 21
+pin 8% ket, khong nap -> ok=False bad=True | Đang cắm sạc, pin 8%. Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu
+pin 8% dang nap, chua tang -> ok=False bad=False | Đang cắm sạc, pin 8%, đang nạp
+pin 8 len 9% -> ok=True bad=False | Đang cắm sạc, pin 9%, đang nạp. Sạc hoạt động đúng
+rut roi cam, nap -> ok=True bad=False | Đang cắm sạc, pin 45%, đang nạp. Sạc hoạt động đúng
+rut roi cam, 45% khong nap -> ok=False bad=True | Đang cắm sạc, pin 45%. Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu
+80% gioi han sac, rut cam -> ok=False bad=False | Đang cắm sạc, pin 80%. Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc
+chi cam, 80% -> ok=False bad=False | Đang cắm sạc, pin 80%. Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc
+vua cam chua nap roi nap -> ok=True bad=False | Đang cắm sạc, pin 40%, đang nạp. Sạc hoạt động đúng
+khong ro -> ok=False bad=False | Không rõ có cắm sạc không, pin ?%
+tuot tu tang gia -> ok=True bad=False | Đang cắm sạc, pin 48%, đang nạp. Sạc hoạt động đúng
+---- vong 22
+70% khong nap, rut roi cam -> ok=False bad=False | Đang cắm sạc, pin 69%. Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc
+70% khong nap, dang rut -> ok=False bad=False | Đang dùng pin, pin 70%
+day 100%, rut cam -> ok=True bad=False | Đang cắm sạc, pin 99%. Sạc hoạt động đúng
+thap khong nap, nhich 1%, rut -> ok=False bad=False | Đang dùng pin, pin 41%
+30-31 dang nap roi ngung lau -> ok=False bad=True | Đang cắm sạc, pin 31%. Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu
+30-31 roi ngung 1 nhip -> ok=True bad=False | Đang cắm sạc, pin 31%, đang nạp. Sạc hoạt động đúng
+79-80 roi hang gioi han -> ok=True bad=False | Đang cắm sạc, pin 80%. Sạc hoạt động đúng
+sac tot roi rut ra -> ok=True bad=False | Đang dùng pin, pin 60%
+chua cham -> 
+cham tot, chua sac -> Chưa thử được sạc pin
+sau do sac dat -> 
+khong nhan sac -> 
+cong long -> Chưa thử được sạc pin
+quet lai -> Chưa thử được sạc pin
+pin phong -> 
+chon may ban -> 
+ket luan: Đạt, có thể mua | Đã làm hết các mục kiểm được và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test. Lưu ý: chưa thử được sạc pin.

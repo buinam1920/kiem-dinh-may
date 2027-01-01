@@ -1,0 +1,21 @@
+phong: swell=2 fails=1
+go o trang tai: swell=1 body=None fails=0
+sua o ngoai hinh: swell=1 body=Warn fails=0
+phim: Bạn chưa thử hết bàn phím. Vẫn chấm là tốt?
+bam may ban: ban=True hoi=False
+sua thanh pin on: laptop=True ban=False hoi lai=True pin=Pass
+mat pin: Warn hoi=True
+xac nhan may ban: swell=0 hoi=False pin=NA ban=True
+phong roi may ban: swell=0 body=None fails=0 hoi=False
+UPS chon laptop: laptop=True hoi=True pin=Warn
+UPS chon may ban: ban=True hoi=False pin=NA
+tut nhanh: warns=1
+bo: extra=0
+dau: Warn:Có thể máy này từng sập khi đang chạy bài: Bai901 ; Warn:Có thể máy này từng sập khi đang chạy bài: Bai902 ; Warn:Có thể máy này từng sập khi đang chạy bài: Bai903
+xac nhan: Fail:Máy tự tắt hoặc khởi động lại khi đang chạy bài: Bai901 ; Warn:Có thể máy này từng sập khi đang chạy bài: Bai902 ; Warn:Có thể máy này từng sập khi đang chạy bài: Bai903
+tu tat: Fail:Máy tự tắt hoặc khởi động lại khi đang chạy bài: Bai901 ; Warn:Có thể máy này từng sập khi đang chạy bài: Bai903
+khong phai: Fail:Máy tự tắt hoặc khởi động lại khi đang chạy bài: Bai901
+file: dang-test-MAY_901.txt,dang-test-MAY_903.txt
+het: 0
+Pin đã chai, còn 70% : nut dung thu = True
+Pin có thể đã chết : nut dung thu = False

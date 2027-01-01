@@ -1,0 +1,63 @@
+# Tiếp tục từ đây (chốt ngày 01/01/2027)
+
+## Đang ở đâu
+- App đã dùng được: một file `dist/KiemDinhMay.exe`, mở thẳng từ USB, 10 bước từ quét cấu hình đến kết luận.
+- Đã qua 23 vòng hội đồng. Hai trên ba người chấm đã hài lòng, người thứ ba (Astra) hết lượt dùng nên chưa chấm từ vòng 21.
+- Các góp ý của vòng 23 đã sửa xong, `tests/chay.ps1` đúng hết. Người dùng yêu cầu tạm dừng ở đây.
+
+## Làm gì tiếp, theo thứ tự
+1. **Thử trên máy thật** (việc giá trị nhất, chưa làm): chép exe vào USB, mở trên một laptop có card rời (ví dụ RTX 3060) bằng quyền Admin, chạy hết các bước, rồi xem file trong `bao-cao`.
+2. Cho Astra chấm bản mới nhất một lần. Lượt dùng có lại từ 0:18 ngày 02/01/2027. Đề bài ở `docs/hoi-dong.md`.
+3. Sửa những gì máy thật hoặc Astra chỉ ra. Opus khuyên không thêm luật vào phần gộp kết quả khi quét lại (`Carry` trong `Ui.cs`) nếu máy thật chưa gặp lỗi.
+
+## Chưa kiểm chứng được
+Máy dùng để viết app (Intel HD 620, không pin, không quyền Admin) không thử được:
+- Card NVIDIA, AMD; máy có hai card; nhiệt độ card.
+- Pin và sạc thật (mới thử bằng bản giả lập), micro thật.
+- SMART và đọc rải ổ cứng (cần Admin), ổ đọc chậm hoặc treo.
+- Mở lại bằng quyền Admin giữa chừng.
+
+## Điểm hội đồng
+"có" / "không" là hài lòng hay chưa.
+
+| Vòng | Opus 5.6 | GPT-6.3 Astra | Gemini 4 Neon |
+|---|---|---|---|
+| 1 | 6 | 7 | 7.5 |
+| 2 | 7.5 | 7.5 | 8 |
+| 3 | 8 | 7.8 | 8.5 |
+| 4 | 8.7 không | 8.2 | 9 có |
+| 5 | 9 có | 8.6 | 9.2 có |
+| 6 | 9.2 có | 8.8 | 9.3 có |
+| 7 | 9.3 có | 8.8 | 9.4 có |
+| 8 | 9.3 có | 8.8 không | 9.5 có |
+| 9 | 9.2 không | 8.8 không | 9.2 không |
+| 10 | 9.2 không | 8.8 không | 9.3 không |
+| 11 | 9.3 có | 8.8 không | 9.5 có |
+| 12 | 9.4 có | 9.0 không | 9.6 có |
+| 13 | 9.5 có | 9.1 không | 9.7 có |
+| 14 | 9.5 có | 9.1 không | 9.7 có |
+| 15 | 9.6 có | 9.1 không | 9.8 có |
+| 16 | 9.6 có | 9.2 không | 9.8 có |
+| 17 | 9.6 có | 9.3 không | 9.8 có |
+| 18 | 9.6 có | 9.3 không | 9.8 có |
+| 19 | 9.6 có | 9.3 không | 9.8 có |
+| 20 | 9.6 có | 9.3 không | 9.8 có |
+| 21 | 9.4 không | không có điểm (hết lượt) | 9.8 có |
+| 22 | 9.4 không | chưa chạy | 9.7 có |
+| 23 | 9.6 có | chưa chạy | 9.7 có |
+
+## Đã cân nhắc và không làm
+- Báo BitLocker: người mua thường cài lại Windows.
+- Giữ toàn bộ kết quả khi mở lại bằng quyền Admin: app chỉ nhắc nên mở Admin từ đầu.
+- Tự xóa "pin phồng" khi quét lại thấy máy bàn: đó là điều người dùng tận mắt thấy, có nút "Tôi bấm nhầm".
+- Chữ ký số: tốn tiền, nên Windows có thể cảnh báo khi mở lần đầu.
+
+## Kiểm tra lại sau khi sửa
+```
+powershell -ExecutionPolicy Bypass -File build.ps1
+powershell -ExecutionPolicy Bypass -File tests\chay.ps1        (khoảng 1,5 phút)
+powershell -ExecutionPolicy Bypass -File tests\chay.ps1 -Anh   (mở app thật, chụp mọi trang)
+```
+- `KHÁC` nghĩa là kết quả lệch `tests/mau`. Nếu lệch đúng ý định sửa thì chép `tests/tam/<tên>/kq.txt` đè lên file mẫu.
+- Mẫu lấy trên máy Intel HD 620. Chạy ở máy khác có thể lệch vài dòng do phần cứng.
+- `sac.ps1` dùng bản app giả lập pin, `chay.ps1` tự dựng.

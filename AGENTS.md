@@ -5,3 +5,4 @@
 - Không bao giờ báo "Tốt" cho mục chưa thật sự kiểm được.
 - Chữ trong app: tiếng Việt ngắn, người không rành máy tính đọc hiểu ngay.
 - Sửa bài test nào thì chạy lại `--selftest` với `--inject` tương ứng (xem README).
+- Đọc `docs/TIEP-TUC.md` trước khi làm tiếp. Sửa xong chạy `build.ps1` rồi `tests/chay.ps1`.
