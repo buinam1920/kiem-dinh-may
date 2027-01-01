@@ -14,6 +14,8 @@ namespace KiemDinh
     public class Finding
     {
         public Lv Level; public string Cat; public string Title; public string Detail;
+        public bool Keep;     // quét lại cũng không được xóa
+        public bool Limit;    // giới hạn của bài test, không phải lỗi máy
         public bool Soft;     // chỉ dựa vào dấu vết cũ trong Windows
         public bool Own;      // nguồn gốc chưa rõ: không phải thứ để trả giá
         public Finding(Lv l, string c, string t, string d) { Level = l; Cat = c; Title = t; Detail = d; }
@@ -37,10 +39,11 @@ namespace KiemDinh
 
     public class DiskInfo
     {
+        public DiskInfo Copy() { return (DiskInfo)MemberwiseClone(); }
         public int Index; public string Model = ""; public ulong Size; public int Bus; public int Media; public int Health = -1; public System.Management.ManagementObject Wmi;
         // không phải ổ trong máy: USB, thẻ nhớ, ổ ảo
         public bool External { get { return Bus == 7 || Bus == 12 || Bus == 14 || Bus == 15; } }
-        public bool SmartOk, NoWear; public double Wear = -1; public string SmartText = "";
+        public bool SmartOk, NoWear; public Lv Result; public string SmartText = "";
         public string BusName
         {
             get
@@ -68,6 +71,8 @@ namespace KiemDinh
         public List<GpuAdapter> Gpus = new List<GpuAdapter>();
         public bool HiddenSoft;        // chỉ dựa vào dấu vết cũ, người dùng có thể bác bỏ
         public string Dismissed = "";  // dấu vết card mà người dùng đã bác bỏ
+        // phải hỏi pin phồng trước khi chạy tải, trừ khi chắc chắn là máy bàn không có pin
+        public bool AskSwell { get { return Swell == 0 && (IsLaptop || C("battery").Status != Lv.NA); } }
         public void Dismiss()
         {
             Dismissed = HiddenGpu; HiddenGpu = ""; HiddenSoft = false;
@@ -152,6 +157,7 @@ namespace KiemDinh
                 v.Level = Lv.Pass; v.Title = "Đạt, có thể mua";
                 v.Text = "Đã kiểm tra đủ và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test.";
             }
+            if (v.Level == Lv.Pass || v.Level == Lv.Warn) foreach (var q in f.Where(z => z.Limit)) v.Text += " Lưu ý: " + q.Title.Substring(0, 1).ToLower() + q.Title.Substring(1) + ".";
             return v;
         }
     }

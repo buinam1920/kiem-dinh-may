@@ -156,26 +156,24 @@ namespace KiemDinh
             var inner = s.Disks.Where(d => !d.External).OrderBy(d => d.Index).ToList();
             var sm = s.C("smart"); sm.Extra.Clear(); sm.Status = Lv.None; sm.Detail = sm.Head = "";
             if (inner.Count == 0) { sm.Head = "Không đọc được ổ cứng"; sm.Detail = "Windows không cho xem thông tin ổ."; return; }
-            Lv worst = Lv.Pass; int read = 0; var notes = new List<string>();
+            Lv worst = Lv.Pass; int read = 0; bool worn = false; var notes = new List<string>();
             foreach (var d in inner)
             {
                 s.Specs.Add(new Row(d.Bus == 8 ? "Ổ cứng (RAID/Optane)" : d.Media == 3 ? "Ổ HDD" : d.Media == 4 || d.Bus == 17 ? "Ổ SSD" : "Ổ cứng", d.Model + ", " + Math.Round(d.Size / 1e9) + " GB, " + d.BusName));
-                Lv r = Smart(d); if (!d.SmartOk) r = Counter(d);
-                else if (d.NoWear)
-                {
-                    // ổ không báo tuổi thọ: hỏi Windows; Wear = 0 có thể chỉ là "không biết" nên không tính
-                    string t = d.SmartText; Lv q = Counter(d); bool ok = q != Lv.None && d.Wear > 0; d.SmartText = ok ? t.Replace("không rõ tuổi thọ", "còn " + Math.Max(0, 100 - d.Wear) + "% tuổi thọ") : t; if (ok) { r = q; d.NoWear = false; }
-                }
+                // ổ hỏng có thể kẹt trong driver: hỏi ở luồng riêng trên một bản sao, quá hạn thì bỏ qua để không treo cả lần quét
+                var z = d.Copy(); Lv r = Lv.None; var th = new System.Threading.Thread(() => { try { z.Result = Health(z); } catch { } }) { IsBackground = true }; th.Start();
+                if (th.Join(15000)) { r = z.Result; d.SmartOk = z.SmartOk; d.NoWear = z.NoWear; d.Media = z.Media; d.SmartText = z.SmartText; }
+                else { d.SmartText = "ổ không trả lời sau 15 giây."; s.ScanFindings.Add(new Finding(Lv.Warn, "Ổ cứng", "Ổ cứng phản hồi bất thường: " + d.Model, "Hỏi sức khỏe ổ mà sau 15 giây không có trả lời. Chạy bài Đọc thử ổ cứng bằng quyền Admin để biết chắc.")); }
                 bool known = r != Lv.None; if (d.Health == 2) { r = Lv.Fail; known = true; } else if (d.Health == 1 && r != Lv.Fail) r = Lv.Warn;
                 if (d.Health == 1 || d.Health == 2) d.SmartText = "Windows báo ổ có vấn đề. " + d.SmartText;
-                if (known) read++; if (r > worst) worst = r;
+                if (r == Lv.Warn && !d.NoWear) worn = true; if (known) read++; if (r > worst) worst = r;
                 notes.Add(d.Model + ": " + (d.SmartText == "" ? "không đọc được." : d.SmartText));
                 if (d.SmartText != "") s.Raw.Add(new Row("SMART " + d.Model, d.SmartText));
             }
             sm.Detail = string.Join(" ", notes.ToArray());
-            if (worst == Lv.Fail || read == inner.Count) { sm.Status = worst; sm.Head = worst == Lv.Pass ? "Ổ cứng khỏe" : worst == Lv.Warn ? (inner.Any(d => d.NoWear) ? "Không rõ độ hao mòn của ổ SSD" : "Ổ cứng đã hao mòn") : "Ổ cứng sắp hỏng"; return; }
+            if (worst == Lv.Fail || read == inner.Count) { sm.Status = worst; sm.Head = worst == Lv.Pass ? "Ổ cứng khỏe" : worst == Lv.Warn ? (!worn ? "Không rõ độ hao mòn của ổ SSD" : "Ổ cứng đã hao mòn") : "Ổ cứng sắp hỏng"; return; }
             sm.Head = read == 0 ? "Chưa đọc được sức khỏe ổ cứng" : "Chưa đọc được hết các ổ cứng";
-            if (worst == Lv.Warn) sm.Extra.Add(new Finding(Lv.Warn, sm.Name, "Có ổ cứng đã hao mòn", sm.Detail));
+            if (worst == Lv.Warn) sm.Extra.Add(new Finding(Lv.Warn, sm.Name, worn ? "Có ổ cứng đã hao mòn" : "Không rõ độ hao mòn của ổ SSD", sm.Detail));
             sm.Detail = (Util.IsAdmin() ? "Ổ này không cho đọc trực tiếp, thường do chế độ RAID. " : "Cần mở app bằng quyền Admin. ") + (read > 0 ? sm.Detail : "");
         }
 
@@ -186,14 +184,29 @@ namespace KiemDinh
             {
                 foreach (ManagementObject o in d.Wmi.GetRelated("MSFT_StorageReliabilityCounter"))
                 {
-                    if (d.Media != 3 && o["Wear"] == null || o["ReadErrorsUncorrected"] == null) continue;      // thiếu chỉ số chính thì không kết luận
-                    double wear = N(o, "Wear"), err = N(o, "ReadErrorsUncorrected") + N(o, "WriteErrorsUncorrected");
-                    d.SmartOk = true; d.Wear = wear; d.SmartText = (d.Media == 3 ? "" : "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, ") + "chạy " + N(o, "PowerOnHours") + " giờ, " + err + " lỗi đọc ghi.";
-                    return err > 0 ? Lv.Fail : wear >= 80 ? Lv.Warn : Lv.Pass;
+                    Lv r = Reliability(d, o["Wear"], o["ReadErrorsUncorrected"], o["WriteErrorsUncorrected"], N(o, "PowerOnHours")); if (r != Lv.None) return r;
                 }
             }
             catch { }
             return Lv.None;
+        }
+        // lỗi xét trước, đủ chỉ số xét sau. Wear = 0 ở ổ không phải NVMe thường chỉ là "không biết"
+        public static Lv Reliability(DiskInfo d, object we, object re, object wr, double hours)
+        {
+            Func<object, double> n = v => v == null ? 0 : Convert.ToDouble(v); bool hdd = d.Media == 3; double wear = n(we), err = n(re) + n(wr);
+            if (err == 0 && (re == null || !hdd && we == null)) return Lv.None;
+            d.SmartOk = true; d.NoWear = !hdd && err == 0 && wear == 0 && d.Bus != 17;
+            d.SmartText = (hdd ? "" : wear > 0 || d.Bus == 17 && we != null ? "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, " : "không rõ tuổi thọ, ") + "chạy " + hours + " giờ, " + err + " lỗi đọc ghi không sửa được.";
+            return err > 0 ? Lv.Fail : d.NoWear || wear >= 80 ? Lv.Warn : Lv.Pass;
+        }
+
+        static Lv Health(DiskInfo d)
+        {
+            Lv r = Smart(d); if (!d.SmartOk) return Counter(d); if (!d.NoWear) return r;
+            // ổ không tự báo tuổi thọ: hỏi thêm Windows
+            string t = d.SmartText; d.NoWear = false; Lv q = Counter(d);
+            if (q == Lv.None || d.NoWear) { d.NoWear = true; d.SmartText = t; return r; }
+            d.SmartText = t + " Windows ghi nhận: " + d.SmartText; return q;
         }
 
         static Lv Smart(DiskInfo d)

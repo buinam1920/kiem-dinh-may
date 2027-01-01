@@ -66,7 +66,7 @@ namespace KiemDinh
                 can.Children.Add(h);
             }
             l.Children.Add(new Viewbox { Child = can, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left }); var st = T("Đã nhận 0 phím", 15, null, true, 8); var warn = T("", 15, Amb, true, 2); l.Children.Add(st); l.Children.Add(warn);
-            l.Children.Add(T("Trong lúc ở trang này, phím chỉ dùng để thử, kể cả phím Windows và Alt+Tab. Dùng chuột để chuyển trang. Phím Fn không gửi tín hiệu nên không hiện; thử bằng cách bấm Fn + tăng giảm độ sáng.", 14, Mut, false, 6)); p.Children.Add(Box(l));
+            l.Children.Add(T("Trong lúc ở trang này, phím chỉ dùng để thử, kể cả phím Windows và Alt+Tab. Dùng chuột để chuyển trang. F1 đến F12 không sáng thì giữ Fn rồi bấm lại. Riêng phím Fn không hiện; thử bằng cách bấm Fn + tăng giảm độ sáng.", 14, Mut, false, 6)); p.Children.Add(Box(l));
             var dbl = new HashSet<string>(); IntPtr hook = IntPtr.Zero; Native.HookProc proc = null;
             proc = (code, w, lp) =>
             {
@@ -89,7 +89,7 @@ namespace KiemDinh
             // phím số bên phải và vài phím phụ không phải máy nào cũng có: chỉ đòi cụm phím số khi đã thấy máy có
             var pad = new HashSet<int> { 325, 309, 55, 74, 78, 71, 72, 73, 75, 76, 77, 79, 80, 81, 82, 83, 284 }; var opt = new HashSet<int> { 311, 338, 327, 335, 329, 337, 349, 285 };
             Func<string[]> no = () => { bool has = pad.Any(z => caps[z].Hit); return caps.Where(z => !z.Value.Hit && !opt.Contains(z.Key) && (has || !pad.Contains(z.Key))).Select(z => z.Value.Name).ToArray(); };
-            tried = () => no().Length == 0; lack = () => { var q = no(); return q.Length > 30 ? "Bạn chưa thử hết bàn phím. Vẫn chấm là tốt?" : "Chưa nhận được phím: " + string.Join("  ", q) + "\n\nNếu máy có các phím này, hãy bấm thử lại, có thể chúng bị liệt. Vẫn chấm là tốt?"; }; leave = () => { Native.UnhookWindowsHookEx(hook); GC.KeepAlive(proc); };
+            tried = () => no().Length == 0; lack = () => { var q = no(); return q.Length > 30 ? "Bạn chưa thử hết bàn phím. Vẫn chấm là tốt?" : "Chưa nhận được phím: " + string.Join("  ", q) + "\n\nNếu máy có các phím này, hãy bấm thử lại (F1 đến F12 thì giữ thêm phím Fn). Vẫn không nhận là phím bị liệt. Vẫn chấm là tốt?"; }; leave = () => { Native.UnhookWindowsHookEx(hook); GC.KeepAlive(proc); };
             Judge(p, "keys", "Bàn phím thế nào?", "Tốt|p", "Vài phím khó bấm, mờ chữ|w", "Liệt hoặc kẹt phím, cần thay|w", "Máy không kèm phím|n");
         }
 
@@ -125,9 +125,9 @@ namespace KiemDinh
                     Func<string, int> mci = c => Native.mciSendString(c, null, 0, IntPtr.Zero); mci("close kdmic"); int r = mci("open new type waveaudio alias kdmic"); if (r == 0) { mci("set kdmic format tag pcm bitspersample 16 channels 1 samplespersec 44100 bytespersec 88200 alignment 2"); r = mci("record kdmic"); }
                     if (r != 0) { mci("close kdmic"); mm.Text = "Không thu được. Máy không có micro, hoặc Windows đang chặn micro (Settings, Privacy, Microphone)."; return; }
                     for (int i = 4; i > 0; i--) { mm.Text = "Đang thu, hãy nói... " + i; await Task.Delay(1000); if (left) return; }
-                    mci("stop kdmic"); mci("save kdmic \"" + f + "\""); mci("close kdmic"); var b = File.ReadAllBytes(f); int peak = 0; bool b8 = BitConverter.ToInt16(b, 34) == 8; recorded = true;
+                    mci("stop kdmic"); mci("save kdmic \"" + f + "\""); mci("close kdmic"); var b = File.ReadAllBytes(f); int peak = 0; bool b8 = BitConverter.ToInt16(b, 34) == 8;
                     if (b8) for (int i = 60; i < b.Length; i++) peak = Math.Max(peak, Math.Abs(b[i] - 128) * 256); else for (int i = 60; i + 1 < b.Length; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(b, i)));
-                    if (peak < (b8 ? 600 : 250)) mm.Text = "Hầu như không có tiếng. Micro hỏng, bị tắt hoặc bị Windows chặn."; else { mm.Text = "Thu được tiếng, mức " + Math.Min(100, peak * 100 / 20000) + "%. Đang phát lại."; sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); }
+                    if (peak < (b8 ? 600 : 250)) mm.Text = "Hầu như không có tiếng. Micro hỏng, bị tắt hoặc bị Windows chặn."; else { recorded = true; mm.Text = "Thu được tiếng, mức " + Math.Min(100, peak * 100 / 20000) + "%. Đang phát lại."; sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); }
                 }
                 catch (Exception e) { mm.Text = "Không thu được: " + e.Message; } finally { rec.IsEnabled = true; try { File.Delete(f); } catch { } }
             }); l.Children.Add(Hz(rec)); p.Children.Add(Box(l)); tried = () => played && recorded; leave = () => { left = true; if (sp != null) sp.Stop(); Native.mciSendString("close kdmic", null, 0, IntPtr.Zero); };

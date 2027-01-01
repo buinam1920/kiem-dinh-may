@@ -198,7 +198,7 @@ namespace KiemDinh
                 if (errors > 0) return new Outcome(Lv.Fail, "RAM đọc sai " + errors + " ô nhớ. Một thanh RAM, khe cắm hoặc main bị lỗi.");
                 if (x.Cancel) return null;
                 var ok = new Outcome(Lv.Pass, "Kiểm tra " + cover + " (phần còn lại Windows đang dùng), " + pass + " lượt, 0 lỗi."); int pct = (int)(gb * 1073741824.0 / ms.total * 100);
-                if (pct < 50 && x.Inject == "") ok.Extra.Add(new Finding(Lv.Warn, "RAM", "Mới kiểm được " + pct + "% RAM", "Đóng trình duyệt và các chương trình khác rồi chạy lại bài này."));
+                if (pct < 50 && x.Inject == "") ok.Extra.Add(new Finding(Lv.Info, "RAM", "Mới kiểm được " + pct + "% RAM, phần còn lại Windows đang dùng", "Đây không phải lỗi máy. Đóng trình duyệt và các chương trình khác rồi chạy lại để kiểm được nhiều hơn.") { Limit = true });
                 return ok;
             }
             finally { foreach (var p in blocks) Native.VirtualFree(p, UIntPtr.Zero, 0x8000); }
