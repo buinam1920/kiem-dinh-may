@@ -47,6 +47,7 @@ Máy dùng để viết app (Intel HD 620, không pin, không quyền Admin) kh�
 | 22 | 9.4 không | chưa chạy | 9.7 có |
 | 23 | 9.6 có | chưa chạy | 9.7 có |
 | 24 | chưa chạy | 9.4 không | chưa chạy |
+| 25 | 9.6 có | 9.4 không | 9.7 có |
 
 ## Đã cân nhắc và không làm
 - Báo BitLocker: người mua thường cài lại Windows.

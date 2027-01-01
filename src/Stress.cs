@@ -153,7 +153,8 @@ namespace KiemDinh
         public static Outcome Ram(Ctx x, int sec)
         {
             var ms = new Native.MEMORYSTATUSEX(); Native.GlobalMemoryStatusEx(ms);
-            long keep = Math.Max(800L << 20, (long)(ms.total / 16)); long want = (long)ms.avail - keep;
+            // máy 4 GB chừa ít hơn, nếu không thì không bao giờ kiểm được
+            long keep = ms.total < 6UL << 30 ? Math.Max(400L << 20, (long)(ms.total / 8)) : Math.Max(800L << 20, (long)(ms.total / 16)); long want = (long)ms.avail - keep;
             if (x.Inject != "") want = Math.Min(want, 512L << 20);
             const int CH = 64 << 20; var blocks = new List<IntPtr>();
             try

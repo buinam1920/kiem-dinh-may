@@ -56,17 +56,19 @@ namespace KiemDinh
     {
         bool bat; int low = -1, idle; public bool Ok;      // Ok: của lượt cắm hiện tại, rút ra là phải chứng minh lại
         public bool Keep;      // máy không nên rút sạc: đừng khuyên xả pin
-        public bool Bad;      // pin thấp mà không nạp
-        public bool Lost { get { return idle >= 3; } }      // không nạp kéo dài vài nhịp, không phải lúc vừa cắm
+        public bool Bad;      // pin thấp mà không nạp, kéo dài vài nhịp: lúc vừa cắm Windows báo trễ thì chưa phải lỗi
+        public bool Lost { get { return idle >= 3 || idle > 0 && bat && !Ok; } }      // không còn được coi là đã thử sạc đạt
+        public bool Good;
         public string Feed(int line, int flag, int pct)
         {
-            bool on = line == 1, fill = on && flag != 255 && (flag & 8) != 0, top = on && pct >= 95 && pct <= 100; Bad = on && flag != 255 && !fill && pct < 50;
+            bool on = line == 1, fill = on && flag != 255 && (flag & 8) != 0, top = on && pct >= 95 && pct <= 100, dry = on && flag != 255 && !fill && pct < 50;
             if (line == 0) { bat = true; Ok = false; low = -1; }
             if (bat && (fill || top)) Ok = true;
             if (fill && pct <= 100) { if (low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct; }
-            idle = Bad || bat && on && flag != 255 && !fill && !Ok ? idle + 1 : 0; if (Lost) { Ok = false; low = -1; }
+            idle = dry || bat && on && flag != 255 && !fill && !Ok ? idle + 1 : 0; if (idle >= 3) { Ok = false; low = -1; }
+            Bad = dry && idle >= 3; Good = Ok && on && !dry;
             return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
-                : fill ? ", đang nạp" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp" + (Keep ? "" : ". Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc") : "") + (Ok && on && !Bad ? ". Sạc hoạt động đúng" : "");
+                : fill ? ", đang nạp" : idle > 0 && idle < 3 ? ". Đang chờ pin nạp, đợi vài giây" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp" + (Keep ? "" : ". Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc") : "") + (Good ? ". Sạc hoạt động đúng" : "");
         }
     }
 
@@ -129,7 +131,7 @@ namespace KiemDinh
             string h = C("battery").Head; if (h == NoBat || h == "Laptop không nhận pin") return "Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.";
             if (flag != 255 && (flag & 128) != 0) return "Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.";
             if (WeakBat) return "Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.";
-            return pct < 20 ? "Pin đang gần cạn (" + pct + "%). Sạc lên trên 30% rồi hãy rút sạc để thử." : "";
+            return pct < 20 ? "Pin đang gần cạn (" + pct + "%). Sạc được 20% rồi hãy rút sạc để thử." : "";
         }
         public const string NoBat = "Laptop không có pin";
         public bool Charged, NeedCharge;      // đã thử sạc đạt; máy có pin nên phải thử sạc

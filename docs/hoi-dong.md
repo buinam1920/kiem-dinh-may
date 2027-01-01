@@ -291,3 +291,15 @@ No rule was added to `Carry`. New cases in `tests/logic.ps1` ("vong 24") and `te
 # Round 25
 Round 24 fixes and the visual refresh above are new. Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin.
 Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.
+
+# Round 26
+Round 25 scores were Opus 9.6 (có), GPT 9.4 (không, two P1), Gemini 9.7 (có). All findings were checked in source and fixed:
+- After a replug that is not charging, `Session.Charged` is dropped on the first tick (`ChargeWatch.Lost`), so pressing "Tốt" at once cannot keep the old success. The red text and colour wait for 3 ticks; until then the page says "Đang chờ pin nạp, đợi vài giây". Green is `ChargeWatch.Good`.
+- When the power status cannot be read, the hint says to keep the charger plugged in instead of "Rút sạc ra rồi cắm lại".
+- The low battery hint uses the same 20% as the condition, and "% pin phải tăng" disappears once charging is proven.
+- RAM test: machines under 6 GB reserve max(400 MB, 1/8 of RAM) instead of 800 MB, so a 4 GB machine can finish. 8 GB and larger are unchanged.
+- `Win32_ComputerSystem.AdminPasswordStatus == 1` gives a warning about a BIOS password. Other values are ignored. Not seen on real hardware (this PC reports 3, unknown).
+- With a swollen battery the "Tiếp theo" button is no longer the primary one.
+- Two low-value test lines removed. No rule added to `Carry`.
+Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin, a 4 GB machine.
+Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.

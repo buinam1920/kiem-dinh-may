@@ -172,7 +172,12 @@ namespace KiemDinh
             var cw = new ChargeWatch(); bool stop = false, loading = false; var seen = new Dictionary<string, string>(); HashSet<string> first = null; var tm = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
             EventHandler tick = async (s, e) =>
             {
-                if (pow != null) { Native.POWER q; if (!Native.GetSystemPowerStatus(out q)) q.AC = q.Flag = q.Pct = 255; string n = S.PlugNote(q.Flag, q.Pct); cw.Keep = n != ""; hint.Text = n == "" ? "Rút sạc ra rồi cắm lại. Lay nhẹ đầu sạc xem có chập chờn không." : n + (q.Pct >= 95 ? "" : " Cứ cắm sạc vài phút, % pin phải tăng."); pow.Text = cw.Feed(q.AC, q.Flag, q.Pct); if (cw.Ok && !cw.Bad) S.Charged = true; else if (cw.Lost) S.Charged = false; pow.Foreground = cw.Bad ? Red : cw.Ok && q.AC == 1 ? Grn : Ink; }
+                if (pow != null)
+                {
+                    Native.POWER q; if (!Native.GetSystemPowerStatus(out q)) q.AC = q.Flag = q.Pct = 255; string n = S.PlugNote(q.Flag, q.Pct); bool dark = n == "" && (q.Flag == 255 || q.Pct > 100); cw.Keep = n != "" || dark; pow.Text = cw.Feed(q.AC, q.Flag, q.Pct);
+                    hint.Text = dark ? "Chưa đọc được mức pin: cứ giữ nguyên sạc, tự xem đèn sạc và biểu tượng pin ở góc màn hình." : n == "" ? "Rút sạc ra rồi cắm lại. Lay nhẹ đầu sạc xem có chập chờn không." : n + (q.Pct >= 95 || cw.Ok ? "" : " Cứ cắm sạc vài phút, % pin phải tăng.");
+                    if (cw.Ok) S.Charged = true; else if (cw.Lost) S.Charged = false; pow.Foreground = cw.Bad ? Red : cw.Good ? Grn : Ink;
+                }
                 if (loading) return; loading = true; var d = await Task.Run(() => UsbNow()); loading = false; if (stop) return; if (d == null) { if (first == null) usb.Text = "Không tự đếm được cổng trên máy này. Hãy cắm chuột vào từng cổng và xem nó có chạy không."; return; } if (first == null) first = new HashSet<string>(d.Values.Select(v => v.Split('|')[0]));
                 foreach (var v in d.Values) { var f = v.Split('|'); if (!first.Contains(f[0])) seen[f[0]] = f[1]; } foreach (var g in first.ToList()) if (!d.Values.Any(v => v.Split('|')[0] == g)) first.Remove(g);
                 usb.Text = seen.Count == 0 ? "Chưa thấy thiết bị nào mới cắm" : "Đã nhận ở " + seen.Count + " cổng khác nhau"; usb.Foreground = seen.Count == 0 ? Ink : Grn; list.Text = string.Join("\n", seen.Select(z => z.Value + " (" + z.Key + ")").ToArray());

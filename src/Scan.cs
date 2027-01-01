@@ -46,6 +46,8 @@ namespace KiemDinh
                 { man = bb == null ? "" : S(bb, "Manufacturer"); model = bb == null ? "PC" : S(bb, "Product"); }
                 s.Model = model; s.Title = (man + " " + model).Trim();
                 s.Serial = bios == null ? "" : S(bios, "SerialNumber");
+                // 1 = đang đặt; nhiều máy không báo (2, 3) nên chỉ tin đúng số này
+                if (cs != null && S(cs, "AdminPasswordStatus") == "1") s.ScanFindings.Add(new Finding(Lv.Warn, "BIOS", "Máy đang đặt mật khẩu BIOS", "Bảo người bán xóa mật khẩu này trước khi trả tiền, nếu không có thể không cài lại được Windows."));
                 foreach (var e in Q("SELECT ChassisTypes FROM Win32_SystemEnclosure"))
                 {
                     var ct = e["ChassisTypes"] as ushort[];

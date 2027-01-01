@@ -113,7 +113,7 @@ namespace KiemDinh
         {
             foot.Children.Clear();
             if (cur > 0) foot.Children.Add(Bt("Quay lại", () => Go(cur - 1)));
-            if (next && cur < Steps.Length - 1) { var b = Bt("Tiếp theo: " + Steps[cur + 1].Name, () => Go(cur + 1), cur == 0 || StepLevel(S, Steps[cur]) != Lv.None); DockPanel.SetDock(b, Dock.Right); foot.Children.Add(b); }
+            if (next && cur < Steps.Length - 1) { var b = Bt("Tiếp theo: " + Steps[cur + 1].Name, () => Go(cur + 1), S.Swell != 2 && (cur == 0 || StepLevel(S, Steps[cur]) != Lv.None)); DockPanel.SetDock(b, Dock.Right); foot.Children.Add(b); }
             foreach (UIElement e in foot.Children) e.IsEnabled = !busy;
         }
         void Go(int i)

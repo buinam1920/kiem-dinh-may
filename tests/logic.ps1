@@ -111,7 +111,6 @@ $s=New-Object KiemDinh.Session; $c=$s.C('battery'); $c.Status='Pass'; $c.Head='P
 $s=New-Object KiemDinh.Session; foreach($c in $s.Checks){$c.Status='Pass'}; $s.C('smart').Status='None'; $s.C('disk').Status='None'; "khong Admin: " + $s.Judge().Title + ' | ' + $s.Judge().Text
 $s=New-Object KiemDinh.Session; $c=$s.C('battery'); $c.Detail='do duoc.'; $c.Hint='Rut sac.'; "chua ro loai: " + $s.Say($c); $s.IsLaptop=$true; "laptop: " + $s.Say($c)
 $s=New-Object KiemDinh.Session; $z=New-Object KiemDinh.GpuAdapter; $z.Name='Intel Mat Tich'; $z.Uma=1; $s.Gpus.Add($z); $x=New-Object KiemDinh.Ctx; $o=[KiemDinh.Gpu]::RunAll($x,3,'gpu',$s); "card tich hop mat: $($o.Status) " + (($o.Extra | % { "$($_.Title) limit=$($_.Limit)" }) -join ';')
-$e=New-Object 'Collections.Generic.List[KiemDinh.Finding]'; $e.Add((fd 'Warn' 'Nhiệt độ' 'Card nóng tới 95°C' $false)); $e.Add((fd 'Warn' 'Nhiệt độ' 'Card tụt 40% tốc độ khi nóng' $false)); "giu khi chay pin: " + (($e | ? { $_.Title.Contains('nóng tới') } | % Title) -join ';')
 
 "---- vong 14"
 ssd 'Samsung SSD 860' @(@(5,0,100),@(0xC6,0,100),@(0xBB,4,100),@(0xB1,40,95)); ssd 'XYZ SSD' @(@(5,0,100),@(0xC6,0,100),@(0xBB,4,100)); ssd 'Samsung SSD 860' @(@(5,0,100),@(0xC6,0,100),@(0xBB,0,100),@(0xB1,40,95))
@@ -176,7 +175,7 @@ wk 'thieu ca hai' (xb "<Battery></Battery>")
 wk 'hai vien 2%+90%' (xb "<Battery>$D<FullChargeCapacity>1000</FullChargeCapacity></Battery><Battery>$D<FullChargeCapacity>45000</FullChargeCapacity></Battery>")
 $a=xb "<Battery>$D<FullChargeCapacity>0</FullChargeCapacity></Battery>"; $b=xb "<Battery>$D<FullChargeCapacity>48000</FullChargeCapacity></Battery>"; & $doCarry $a $b; wk 'chet roi tot' $b
 $a=bat3 @(@(50000,48000),@(0,0)); $n=xb "<Battery></Battery>"; & $doCarry $a $n; shb 'thieu 1 vien chua cham, powercfg loi' $n
-$t=New-TemporaryFile; $u=bat3 @(@(50000,48000),@(50000,0)); $c=$u.C('battery'); $c.Status='Pass'; $c.Head=$c.Choice='Pin ổn'; $m=[KiemDinh.Scanner].Assembly.GetType('KiemDinh.Report'); $mm=$m.GetMethods() | ? { $_.ReturnType -eq [string] -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType -eq [KiemDinh.Session] } | select -first 1; if($mm){ $h=$mm.Invoke($null,[object[]]@($u.psobject.BaseObject)); if(Test-Path $h -ErrorAction SilentlyContinue){$h=[IO.File]::ReadAllText($h)}; "bao cao: " + [regex]::Match($h,'[^<>]*in ổn\.').Value } else { "khong tim thay ham bao cao" }
+$u=bat3 @(@(50000,48000),@(50000,0)); $c=$u.C('battery'); $c.Status='Pass'; $c.Head=$c.Choice='Pin ổn'; $m=[KiemDinh.Scanner].Assembly.GetType('KiemDinh.Report'); $mm=$m.GetMethods() | ? { $_.ReturnType -eq [string] -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType -eq [KiemDinh.Session] } | select -first 1; if($mm){ $h=$mm.Invoke($null,[object[]]@($u.psobject.BaseObject)); if(Test-Path $h -ErrorAction SilentlyContinue){$h=[IO.File]::ReadAllText($h)}; "bao cao: " + [regex]::Match($h,'[^<>]*in ổn\.').Value } else { "khong tim thay ham bao cao" }
 
 "---- vong 20"
 function pg($t,$s){ "$t -> du dien: [" + $s.PlugNote(1,80) + "] | 3%: [" + $s.PlugNote(4,3) + "] | khong pin: [" + $s.PlugNote(128,255) + "] | khong ro: [" + $s.PlugNote(255,255) + "]" }
@@ -205,3 +204,6 @@ foreach($q in $n.Checks){ $q.Status='Pass' }; "ket luan: " + $n.Judge().Title + 
 "---- vong 24"
 cw '70% dang nap, rut, cam lai khong nap' @(@(1,8,70),@(0,0,70),@(1,0,70)); cw '  keo dai' @(@(1,8,70),@(0,0,70),@(1,0,70),@(1,0,70),@(1,0,70)); cw '  roi nap lai' @(@(1,8,70),@(0,0,70),@(1,0,70),@(1,0,70),@(1,0,70),@(1,8,70))
 $k=New-Object KiemDinh.ChargeWatch; $k.Keep=$true; 'pin gan chet 70% khong nap: ' + $k.Feed(1,0,70)
+
+"---- vong 25"
+cw 'vua cam lai 45%, 1 nhip' @(@(0,0,45),@(1,0,45)); cw '  3 nhip' @(@(0,0,45),@(1,0,45),@(1,0,45),@(1,0,45)); cw 'dang nap roi khung 1 nhip' @(@(1,8,30),@(1,8,31),@(1,0,31))
