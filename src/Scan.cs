@@ -30,53 +30,42 @@ namespace KiemDinh
         public static string S(ManagementBaseObject o, string p) { try { var v = o[p]; return v == null ? "" : Regex.Replace(v.ToString(), @"\s+", " ").Trim(); } catch { return ""; } }
         public static double N(ManagementBaseObject o, string p) { try { var v = o[p]; return v == null ? 0 : Convert.ToDouble(v); } catch { return 0; } }
 
-        static void Step(Ctx x, int i, string s) { x.Set(i / 8.0, s); }
+        static void Try(Ctx x, int i, string s, Action a) { x.Set(i / 8.0, s); try { a(); } catch (Exception e) { Program.Log(e); } }
 
         public static void Run(Session s, Ctx x)
         {
             s.Specs.Clear(); s.Raw.Clear(); s.Disks.Clear(); s.ScanFindings.Clear();
-            var F = s.ScanFindings;
-
-            Step(x, 0, "Đọc tên máy và BIOS");
-            var cs = Q("SELECT * FROM Win32_ComputerSystem").FirstOrDefault();
-            var bios = Q("SELECT * FROM Win32_BIOS").FirstOrDefault();
-            var bb = Q("SELECT * FROM Win32_BaseBoard").FirstOrDefault();
-            var os = Q("SELECT * FROM Win32_OperatingSystem").FirstOrDefault();
-            string man = cs == null ? "" : S(cs, "Manufacturer"), model = cs == null ? "" : S(cs, "Model");
-            if (model == "" || Regex.IsMatch(model, "System Product Name|To be filled|Default string", RegexOptions.IgnoreCase))
-            { man = bb == null ? "" : S(bb, "Manufacturer"); model = bb == null ? "PC" : S(bb, "Product"); }
-            s.Model = model; s.Title = (man + " " + model).Trim();
-            s.Serial = bios == null ? "" : S(bios, "SerialNumber");
-            foreach (var e in Q("SELECT ChassisTypes FROM Win32_SystemEnclosure"))
+            ManagementBaseObject cs = null, bios = null, bb = null, os = null;
+            // Mỗi phần đứng riêng: Windows hỏng phần nào thì chỉ thiếu phần đó
+            Try(x, 0, "Đọc tên máy và BIOS", () =>
             {
-                var ct = e["ChassisTypes"] as ushort[];
-                if (ct != null && ct.Any(c => new[] { 8, 9, 10, 11, 12, 14, 30, 31, 32 }.Contains((int)c))) s.IsLaptop = true;
-            }
-            var carry = Util.JournalCheck(s.Serial);
-            if (carry != null) s.Carry.Add(carry);
-
-            Step(x, 1, "Đọc CPU và RAM");
-            foreach (var c in Q("SELECT * FROM Win32_Processor"))
-                s.Specs.Add(new Row("CPU", S(c, "Name") + " (" + S(c, "NumberOfCores") + " nhân, " + S(c, "NumberOfLogicalProcessors") + " luồng)"));
-            Ram(s);
-
-            Step(x, 2, "Đọc card đồ họa và màn hình");
-            GpuInfo(s);
-
-            Step(x, 3, "Đọc sức khỏe ổ cứng");
-            DisksScan(s);
-
-            Step(x, 4, "Đọc pin");
-            Battery(s);
-
-            Step(x, 5, "Tìm thiết bị lỗi driver");
-            Devices(s);
-
-            Step(x, 6, "Đọc lịch sử lỗi của Windows");
-            Events(s);
-
-            Step(x, 7, "Kiểm tra máy có thuộc công ty không");
-            Ownership(s, cs);
+                cs = Q("SELECT * FROM Win32_ComputerSystem").FirstOrDefault(); bios = Q("SELECT * FROM Win32_BIOS").FirstOrDefault();
+                bb = Q("SELECT * FROM Win32_BaseBoard").FirstOrDefault(); os = Q("SELECT * FROM Win32_OperatingSystem").FirstOrDefault();
+                string man = cs == null ? "" : S(cs, "Manufacturer"), model = cs == null ? "" : S(cs, "Model");
+                if (model == "" || Regex.IsMatch(model, "System Product Name|To be filled|Default string", RegexOptions.IgnoreCase))
+                { man = bb == null ? "" : S(bb, "Manufacturer"); model = bb == null ? "PC" : S(bb, "Product"); }
+                s.Model = model; s.Title = (man + " " + model).Trim();
+                s.Serial = bios == null ? "" : S(bios, "SerialNumber");
+                foreach (var e in Q("SELECT ChassisTypes FROM Win32_SystemEnclosure"))
+                {
+                    var ct = e["ChassisTypes"] as ushort[];
+                    if (ct != null && ct.Any(c => new[] { 8, 9, 10, 11, 12, 14, 30, 31, 32 }.Contains((int)c))) s.IsLaptop = true;
+                }
+            });
+            var carry = Util.JournalCheck(s.Serial); if (carry != null) s.Carry.Add(carry);
+            Try(x, 1, "Đọc CPU và RAM", () =>
+            {
+                foreach (var c in Q("SELECT * FROM Win32_Processor"))
+                    s.Specs.Add(new Row("CPU", S(c, "Name") + " (" + S(c, "NumberOfCores") + " nhân, " + S(c, "NumberOfLogicalProcessors") + " luồng)"));
+                Ram(s);
+            });
+            Try(x, 2, "Đọc card đồ họa và màn hình", () => { GpuInfo(s); });
+            Try(x, 2, "Tìm card bị tắt hoặc giấu", () => HiddenCards(s));
+            Try(x, 3, "Đọc sức khỏe ổ cứng", () => DisksScan(s));
+            Try(x, 4, "Đọc pin", () => Battery(s, cs != null));
+            Try(x, 5, "Tìm thiết bị lỗi driver", () => Devices(s));
+            Try(x, 6, "Đọc lịch sử lỗi của Windows", () => Events(s));
+            Try(x, 7, "Kiểm tra máy có thuộc công ty không", () => Ownership(s, cs));
 
             s.Raw.Add(new Row("Số serial", s.Serial));
             if (bb != null) s.Raw.Add(new Row("Mainboard", S(bb, "Manufacturer") + " " + S(bb, "Product")));
@@ -158,25 +147,49 @@ namespace KiemDinh
             foreach (var d in Q("SELECT * FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage"))
             {
                 int idx; if (!int.TryParse(S(d, "DeviceId"), out idx)) continue;
-                s.Disks.Add(new DiskInfo { Index = idx, Model = S(d, "FriendlyName"), Size = (ulong)N(d, "Size"), Bus = (int)N(d, "BusType"), Media = (int)N(d, "MediaType"), Health = (int)N(d, "HealthStatus") });
+                s.Disks.Add(new DiskInfo { Index = idx, Model = S(d, "FriendlyName"), Size = (ulong)N(d, "Size"), Bus = (int)N(d, "BusType"), Media = (int)N(d, "MediaType"), Health = (int)N(d, "HealthStatus"), Wmi = d as ManagementObject });
             }
             if (s.Disks.Count == 0)
                 foreach (var d in Q("SELECT * FROM Win32_DiskDrive"))
                     s.Disks.Add(new DiskInfo { Index = (int)N(d, "Index"), Model = S(d, "Model"), Size = (ulong)N(d, "Size"), Bus = S(d, "InterfaceType") == "USB" ? 7 : 0 });
 
             var inner = s.Disks.Where(d => !d.IsUsb).OrderBy(d => d.Index).ToList();
-            var sm = s.C("smart"); sm.Extra.Clear(); sm.Status = Lv.None; sm.Detail = "";
+            var sm = s.C("smart"); sm.Extra.Clear(); sm.Status = Lv.None; sm.Detail = sm.Head = "";
+            if (inner.Count == 0) { sm.Head = "Không đọc được ổ cứng"; sm.Detail = "Windows không cho xem thông tin ổ."; return; }
             Lv worst = Lv.Pass; int read = 0; var notes = new List<string>();
             foreach (var d in inner)
             {
-                s.Specs.Add(new Row(d.Media == 3 ? "Ổ HDD" : d.Media == 4 || d.Bus == 17 ? "Ổ SSD" : "Ổ cứng", d.Model + ", " + Math.Round(d.Size / 1e9) + " GB, " + d.BusName));
-                if (d.Health == 1 || d.Health == 2) { worst = Lv.Fail; notes.Add(d.Model + ": Windows báo ổ sắp hỏng."); }
-                Lv r = Smart(d);
-                if (d.SmartOk) { read++; notes.Add(d.Model + ": " + d.SmartText); s.Raw.Add(new Row("SMART " + d.Model, d.SmartText)); if (r > worst) worst = r; }
+                s.Specs.Add(new Row(d.Bus == 8 ? "Ổ cứng (RAID/Optane)" : d.Media == 3 ? "Ổ HDD" : d.Media == 4 || d.Bus == 17 ? "Ổ SSD" : "Ổ cứng", d.Model + ", " + Math.Round(d.Size / 1e9) + " GB, " + d.BusName));
+                Lv r = Smart(d); if (!d.SmartOk) r = Counter(d);
+                if (d.Health == 2) r = Lv.Fail; else if (d.Health == 1 && r != Lv.Fail) r = Lv.Warn;
+                if (d.Health == 1 || d.Health == 2) d.SmartText = "Windows báo ổ có vấn đề. " + d.SmartText;
+                if (r != Lv.None) { read++; if (r > worst) worst = r; }
+                notes.Add(d.Model + ": " + (d.SmartText == "" ? "không đọc được." : d.SmartText));
+                if (d.SmartText != "") s.Raw.Add(new Row("SMART " + d.Model, d.SmartText));
             }
-            if (inner.Count == 0) { sm.Detail = "Không thấy ổ cứng trong máy."; return; }
-            if (worst == Lv.Fail || worst == Lv.Warn || read == inner.Count) { sm.Status = worst; sm.Detail = string.Join(" ", notes.ToArray()); }
-            else sm.Detail = Util.IsAdmin() ? "Ổ này không cho đọc SMART trực tiếp (thường do chế độ RAID)." : "Cần mở app bằng quyền Admin để đọc SMART.";
+            sm.Detail = string.Join(" ", notes.ToArray());
+            if (worst == Lv.Fail || read == inner.Count) { sm.Status = worst; sm.Head = worst == Lv.Pass ? "Ổ cứng khỏe" : worst == Lv.Warn ? "Ổ cứng đã hao mòn" : "Ổ cứng sắp hỏng"; return; }
+            sm.Head = read == 0 ? "Chưa đọc được sức khỏe ổ cứng" : "Chưa đọc được hết các ổ cứng";
+            if (worst == Lv.Warn) sm.Extra.Add(new Finding(Lv.Warn, sm.Name, "Có ổ cứng đã hao mòn", sm.Detail));
+            sm.Detail = (Util.IsAdmin() ? "Ổ này không cho đọc trực tiếp, thường do chế độ RAID. " : "Cần mở app bằng quyền Admin. ") + (read > 0 ? sm.Detail : "");
+        }
+
+        // Nguồn dự phòng của Windows khi không hỏi thẳng ổ được (RAID, Intel VMD)
+        static Lv Counter(DiskInfo d)
+        {
+            try
+            {
+                foreach (ManagementObject o in d.Wmi.GetRelated("MSFT_StorageReliabilityCounter"))
+                {
+                    if (o["Wear"] == null || o["PowerOnHours"] == null) continue;
+                    double wear = N(o, "Wear"), err = N(o, "ReadErrorsUncorrected");
+                    if (d.Media == 3 && o["ReadErrorsUncorrected"] == null) continue;
+                    d.SmartOk = true; d.SmartText = (d.Media == 3 ? "" : "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, ") + "chạy " + N(o, "PowerOnHours") + " giờ, " + err + " lỗi đọc.";
+                    return err > 0 ? Lv.Fail : wear >= 80 ? Lv.Warn : Lv.Pass;
+                }
+            }
+            catch { }
+            return Lv.None;
         }
 
         static Lv Smart(DiskInfo d)
@@ -197,9 +210,14 @@ namespace KiemDinh
 
         static Lv Nvme(SafeFileHandle h, DiskInfo d)
         {
+            foreach (uint prop in new uint[] { 50, 49 }) { Lv r = Nvme(h, d, prop); if (d.SmartOk) return r; }
+            return Lv.None;
+        }
+        static Lv Nvme(SafeFileHandle h, DiskInfo d, uint prop)
+        {
             var b = new byte[8 + 40 + 512]; int ret;
             Action<int, uint> put = (o, v) => Array.Copy(BitConverter.GetBytes(v), 0, b, o, 4);
-            put(0, 50); put(4, 0); put(8, 3); put(12, 2); put(16, 2); put(20, 0); put(24, 40); put(28, 512);
+            put(0, prop); put(4, 0); put(8, 3); put(12, 2); put(16, 2); put(20, 0); put(24, 40); put(28, 512);
             if (!Native.DeviceIoControl(h, 0x2D1400, b, b.Length, b, b.Length, out ret, IntPtr.Zero) || ret < 48 + 200) return Lv.None;
             var log = new byte[512]; Array.Copy(b, 48, log, 0, 512);
             return ParseNvme(log, d);
@@ -229,59 +247,95 @@ namespace KiemDinh
         }
         public static Lv ParseAta(byte[] t, DiskInfo d)
         {
-            var v = new Dictionary<int, ulong>();
+            var v = new Dictionary<int, ulong>(); int life = -1;
             for (int k = 0; k < 30; k++)
             {
                 int p = 2 + k * 12; if (t[p] == 0) continue;
                 ulong raw = 0; for (int j = 5; j >= 0; j--) raw = raw << 8 | t[p + 5 + j];
                 v[t[p]] = raw;
+                // tuổi thọ SSD: mỗi hãng một mã, giá trị chuẩn hóa 100 = mới
+                if (d.Media != 3 && new[] { 0xB1, 0xCA, 0xE7, 0xE9 }.Contains((int)t[p]) && t[p + 3] >= 1 && t[p + 3] <= 100) life = life < 0 ? t[p + 3] : Math.Min(life, t[p + 3]);
             }
-            if (v.Count < 3) return Lv.None;
+            bool hdd = d.Media == 3;
+            // thiếu chỉ số quan trọng thì không được kết luận tốt
+            if (hdd ? !(v.ContainsKey(5) && v.ContainsKey(0xC5)) : !(v.ContainsKey(5) || life >= 0)) { d.SmartText = "ổ không đưa đủ chỉ số để kết luận."; return Lv.None; }
             Func<int, ulong> g = id => v.ContainsKey(id) ? v[id] : 0;
             ulong real = g(5) & 0xFFFFFFFF, pend = g(0xC5) & 0xFFFFFFFF, unc = g(0xC6) & 0xFFFFFFFF;
             d.SmartOk = true;
-            d.SmartText = "chạy " + (g(9) & 0xFFFFFF) + " giờ, " + real + " sector đã thay, " + pend + " sector chờ thay, " + unc + " sector không đọc được.";
-            bool hdd = d.Media == 3;
-            if (hdd && (pend > 0 || unc > 0) || real >= 50) return Lv.Fail;
-            return real > 0 || pend > 0 || unc > 0 ? Lv.Warn : Lv.Pass;
+            d.SmartText = (hdd ? "" : life >= 0 ? "còn khoảng " + life + "% tuổi thọ, " : "không rõ tuổi thọ, ") + "chạy " + (g(9) & 0xFFFFFF) + " giờ, " + real + " sector đã thay, " + pend + " sector chờ thay, " + unc + " sector không đọc được.";
+            if (hdd && (pend > 0 || unc > 0 || real >= 50)) return Lv.Fail;
+            return real > 0 || pend > 0 || unc > 0 || (life >= 0 && life <= 20) ? Lv.Warn : Lv.Pass;
         }
 
         // ---------------- Pin ----------------
-        static void Battery(Session s)
+        static void Battery(Session s, bool wmiOk)
         {
-            bool has = Q("SELECT Name FROM Win32_Battery").Count > 0;
+            var c = s.C("battery"); c.Status = Lv.None; c.Head = c.Detail = "";
+            Native.POWER pw; bool known = Native.GetSystemPowerStatus(out pw) && pw.Flag != 255; bool has = known && (pw.Flag & 128) == 0 || Q("SELECT Name FROM Win32_Battery").Count > 0;
             if (!has)
             {
-                if (s.IsLaptop) s.ScanFindings.Add(new Finding(Lv.Warn, "Pin", "Laptop không nhận pin", "Pin chết, lỏng cáp hoặc đã bị tháo. Tính tiền thay pin khi trả giá."));
+                if (s.IsLaptop) { c.Status = Lv.Warn; c.Head = "Laptop không nhận pin"; c.Detail = "Pin chết, lỏng cáp hoặc đã bị tháo. Tính tiền thay pin khi trả giá."; }
+                else if (wmiOk && known) { c.Status = Lv.NA; c.Detail = "Máy bàn."; }
+                else c.Head = "Không biết máy có pin không";
                 return;
             }
             s.IsLaptop = true;
-            string f = Path.Combine(Path.GetTempPath(), "kdm-pin-" + Guid.NewGuid().ToString("N") + ".xml"); int code;
-            try
-            {
-                Util.Run("powercfg", "/batteryreport /xml /output \"" + f + "\"", 20000, out code);
-                BatteryXml(s, XDocument.Load(f));
-            }
-            catch { s.ScanFindings.Add(new Finding(Lv.Info, "Pin", "Không đọc được độ chai pin", "Rút sạc dùng thử vài phút để xem pin tụt nhanh không.")); }
+            string f = Path.Combine(Util.ReportsDir(), "pin-" + Guid.NewGuid().ToString("N") + ".xml"); int code;
+            try { Util.Run("powercfg", "/batteryreport /xml /output \"" + f + "\"", 20000, out code); BatteryXml(s, XDocument.Load(f)); }
+            catch { c.Status = Lv.None; c.Head = "Không đọc được độ chai pin"; c.Detail = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không rồi tự chấm."; }
             finally { try { File.Delete(f); } catch { } }
         }
         public static void BatteryXml(Session s, XDocument doc)
         {
+            var c = s.C("battery"); Lv worst = Lv.Pass; var txt = new List<string>(); double low = 100;
             var bats = doc.Descendants().Where(e => e.Name.LocalName == "Battery" && e.Parent != null && e.Parent.Name.LocalName == "Batteries").ToList();
             if (bats.Count == 0) throw new Exception("no battery");
             foreach (var b in bats)
             {
                 Func<string, double> n = k => { var e = b.Elements().FirstOrDefault(z => z.Name.LocalName == k); double r; return e != null && double.TryParse(e.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out r) ? r : 0; };
                 double des = n("DesignCapacity"), full = n("FullChargeCapacity"), cyc = n("CycleCount");
-                if (des <= 0 || full <= 0) { s.ScanFindings.Add(new Finding(Lv.Info, "Pin", "Không đọc được độ chai pin", "Rút sạc dùng thử vài phút để xem pin tụt nhanh không.")); continue; }
-                double pct = Math.Round(full / des * 100);
-                string d = "Còn giữ được " + Math.Round(full / 1000) + " / " + Math.Round(des / 1000) + " Wh" + (cyc > 0 ? ", " + cyc + " lần sạc." : ".");
-                s.Specs.Add(new Row("Pin", "còn " + Math.Min(pct, 100) + "% so với lúc mới"));
-                if (pct < 60) s.ScanFindings.Add(new Finding(Lv.Warn, "Pin", "Pin chai nặng, còn " + pct + "%", d + " Nên tính tiền thay pin khi trả giá."));
-                else if (pct < 78) s.ScanFindings.Add(new Finding(Lv.Warn, "Pin", "Pin đã chai, còn " + pct + "%", d));
-                else s.ScanFindings.Add(new Finding(Lv.Pass, "Pin", "Pin tốt, còn " + Math.Min(pct, 100) + "%", d));
+                if (des <= 0 || full <= 0) throw new Exception("no capacity");
+                double pct = Math.Min(100, Math.Round(full / des * 100)); low = Math.Min(low, pct); if (pct < 78) worst = Lv.Warn;
+                txt.Add("Còn giữ được " + Math.Round(full / 1000) + " / " + Math.Round(des / 1000) + " Wh" + (cyc > 0 ? ", " + cyc + " lần sạc." : "."));
             }
+            s.Specs.Add(new Row("Pin", "còn " + low + "% so với lúc mới"));
+            c.Status = worst; c.Head = (low < 60 ? "Pin chai nặng, còn " : worst == Lv.Warn ? "Pin đã chai, còn " : "Pin tốt, còn ") + low + "%";
+            c.Detail = string.Join(" ", txt.ToArray()) + (low < 60 ? " Nên tính tiền thay pin khi trả giá." : "");
         }
+
+        // ---------------- Card đồ họa bị tắt, gỡ driver hoặc giấu ----------------
+        static void HiddenCards(Session s)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var ad = Gpu.List(); s.HiddenGpu = "";
+            var pci = Q("SELECT DeviceID, Name, HardwareID, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE DeviceID LIKE 'PCI%'"); if (pci.Count == 0) return;
+            foreach (var d in pci)
+            {
+                var hw = d["HardwareID"] as string[]; if (hw == null || !hw.Any(h => h.Contains("&CC_03"))) continue;
+                string id = S(d, "DeviceID"), n = S(d, "Name"); int c = (int)N(d, "ConfigManagerErrorCode"); seen.Add(id.Split('\\')[1].Substring(0, 17));
+                bool nv = id.Contains("VEN_10DE"), amd = id.Contains("VEN_1002"); if (!nv && !amd && !id.Contains("VEN_8086")) continue;
+                if (c == 0) { if (nv && !ad.Any(a => a.Vendor == 0x10DE)) Hide(s, n, "Windows thấy card nhưng app không dùng được card."); continue; }
+                if (c == 45) continue;
+                if (c == 43) { s.ScanFindings.Add(new Finding(Lv.Fail, "Card đồ họa", "Card đồ họa báo lỗi 43: " + n, "Windows đã ngắt card vì nó báo hỏng.")); s.HiddenGpu = n; }
+                else if (nv || amd) Hide(s, n, c == 22 ? "Card đang bị tắt trong Device Manager." : "Card chưa có driver hoặc driver lỗi (mã " + c + ").");
+                else s.ScanFindings.Add(new Finding(Lv.Info, "Card đồ họa", "Card tích hợp đang tắt hoặc thiếu driver: " + n, "Mã " + c + "."));
+            }
+            // Card từng cắm trong máy nhưng giờ không thấy (bị tắt ở chế độ tiết kiệm, tháo ra, hoặc chết hẳn)
+            using (var root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\PCI"))
+                if (root != null) foreach (var k in root.GetSubKeyNames())
+                    {
+                        if (!k.StartsWith("VEN_10DE", StringComparison.OrdinalIgnoreCase) || k.Length < 17 || seen.Contains(k.Substring(0, 17))) continue;
+                        using (var dev = root.OpenSubKey(k)) foreach (var ins in dev.GetSubKeyNames()) using (var r = dev.OpenSubKey(ins))
+                                {
+                                    var hw = r == null ? null : r.GetValue("HardwareID") as string[]; if (hw == null || !hw.Any(h => h.Contains("&CC_03"))) continue;
+                                    string n = (r.GetValue("DeviceDesc") ?? k).ToString(); n = n.Substring(n.LastIndexOf(';') + 1);
+                                    if (s.IsLaptop) Hide(s, n, "Máy từng chạy card này nhưng giờ không thấy. Tắt chế độ tiết kiệm (Eco, iGPU only) trong phần mềm của hãng rồi quét lại.");
+                                    else s.ScanFindings.Add(new Finding(Lv.Info, "Card đồ họa", "Máy từng cắm card khác: " + n, "Hỏi người bán vì sao đổi card."));
+                                    seen.Add(k.Substring(0, 17)); break;
+                                }
+                    }
+        }
+        static void Hide(Session s, string n, string why)
+        { if (s.HiddenGpu == "") s.HiddenGpu = n; s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Chưa thể test card: " + n, why + " Yêu cầu người bán bật lên rồi quét lại.")); }
 
         // ---------------- Thiết bị lỗi ----------------
         static void Devices(Session s)
@@ -290,8 +344,8 @@ namespace KiemDinh
             {
                 int c = (int)N(d, "ConfigManagerErrorCode"); string n = S(d, "Name"), cl = S(d, "PNPClass");
                 if (c == 45 || n == "") continue;
-                if (cl == "Display" && c != 22 && c != 28) s.ScanFindings.Add(new Finding(Lv.Fail, "Card đồ họa", "Card đồ họa báo lỗi: " + n, "Mã lỗi " + c + " trong Device Manager. Mã 43 thường là card hỏng."));
-                else if (c == 22) s.ScanFindings.Add(new Finding(Lv.Info, "Thiết bị", "Thiết bị đang bị tắt: " + n, "Hỏi người bán vì sao tắt."));
+                if (cl == "Display") continue;      // card đồ họa xét riêng ở HiddenCards
+                if (c == 22) s.ScanFindings.Add(new Finding(Lv.Info, "Thiết bị", "Thiết bị đang bị tắt: " + n, "Hỏi người bán vì sao tắt."));
                 else s.ScanFindings.Add(new Finding(Lv.Info, "Thiết bị", "Thiết bị thiếu driver hoặc lỗi: " + n, "Mã lỗi " + c + ". Thường chỉ cần cài driver; hãy thử chức năng liên quan."));
             }
         }
@@ -319,7 +373,8 @@ namespace KiemDinh
             e.WheaFatal = Count("Microsoft-Windows-WHEA-Logger", "(Level=1 or Level=2)", since, null, ref e.Bad);
             e.WheaFixed = Count("Microsoft-Windows-WHEA-Logger", "(Level=3)", since, null, ref e.Bad);
             var t = new List<DateTime>();
-            foreach (var p in new[] { "Display", "nvlddmkm", "amdkmdag", "amdwddmg" }) Count(p, "(Level=1 or Level=2 or Level=3)", since, t, ref e.Bad);
+            // chỉ tính đúng sự kiện "driver ngừng phản hồi và đã khôi phục"; các cảnh báo driver khác là bình thường
+            Count("Display", "(EventID=4101)", since, t, ref e.Bad); Count("nvlddmkm", "(EventID=153)", since, t, ref e.Bad);
             t.Sort(); DateTime last = DateTime.MinValue;
             foreach (var d in t) if ((d - last).TotalSeconds > 120) { e.Gpu++; last = d; }   // nhiều dòng log của một lần treo = 1 đợt
             e.Bsod = Count("Microsoft-Windows-WER-SystemErrorReporting", "(EventID=1001)", since, null, ref e.Bad);
@@ -349,11 +404,11 @@ namespace KiemDinh
         {
             bool dom = cs != null && S(cs, "PartOfDomain") == "True"; int code;
             string o = Util.Run("dsregcmd", "/status", 10000, out code);
-            if (dom || Regex.IsMatch(o, @"AzureAdJoined\s*:\s*YES"))
-                s.ScanFindings.Add(new Finding(Lv.Warn, "Nguồn gốc", "Máy đang thuộc quản lý của một công ty", "Có thể bị khóa từ xa sau khi mua. Yêu cầu người bán gỡ khỏi tổ chức và cài lại Windows trước mặt."));
+            if (dom || Regex.IsMatch(o, @"(AzureAdJoined|EnterpriseJoined|DomainJoined)\s*:\s*YES") || Regex.IsMatch(o, @"MdmUrl\s*:\s*http"))
+                s.ScanFindings.Add(new Finding(Lv.Warn, "Nguồn gốc", "Máy đang thuộc quản lý của một công ty", "Có thể bị khóa từ xa sau khi mua. Yêu cầu người bán gỡ khỏi tổ chức và cài lại Windows trước mặt.") { Own = true });
             string sys = Environment.SystemDirectory;
             if (File.Exists(Path.Combine(sys, "rpcnet.exe")) || File.Exists(Path.Combine(sys, "rpcnetp.exe")))
-                s.ScanFindings.Add(new Finding(Lv.Warn, "Nguồn gốc", "Có phần mềm chống trộm Absolute/Computrace", "Chủ cũ có thể khóa máy từ xa. Yêu cầu giấy tờ mua bán rõ ràng."));
+                s.ScanFindings.Add(new Finding(Lv.Warn, "Nguồn gốc", "Có phần mềm chống trộm Absolute/Computrace", "Chủ cũ có thể khóa máy từ xa. Yêu cầu giấy tờ mua bán rõ ràng.") { Own = true });
         }
     }
 }

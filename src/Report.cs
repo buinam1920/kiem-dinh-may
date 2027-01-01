@@ -33,7 +33,7 @@ namespace KiemDinh
             var bad = s.AllFindings().Where(f => f.Level == Lv.Fail || f.Level == Lv.Warn).OrderByDescending(f => f.Level).ToList();
             if (bad.Count > 0) { b.Append("<h2>Vấn đề tìm thấy</h2><table>"); foreach (var f in bad) b.Append("<tr><td class='s " + Cls(f.Level) + "'>" + Word(f.Level) + "<td><span class=t>" + H(f.Title) + "</span><br><small>" + H(f.Detail) + "</small>"); b.Append("</table>"); }
             b.Append("<h2>Các mục kiểm tra</h2><table>");
-            foreach (var c in s.Checks) b.Append("<tr><td class='s " + Cls(c.Status) + "'>" + Word(c.Status) + "<td><span class=t>" + H(c.Name) + "</span><br><small>" + H((c.Detail + " " + c.Note).Trim()) + "</small>");
+            foreach (var c in s.Checks) b.Append("<tr><td class='s " + Cls(c.Status) + "'>" + Word(c.Status) + "<td><span class=t>" + H(c.Name) + "</span><br><small>" + H(((c.Choice != "" ? c.Choice + ". " : "") + c.Detail + " " + c.Note).Trim()) + "</small>");
             b.Append("</table><h2>Cấu hình</h2><table>"); foreach (var r in s.Specs) b.Append("<tr><td>" + H(r.K) + "<td>" + H(r.V));
             b.Append("</table><h2>Thông tin thêm</h2><table>"); foreach (var r in s.Raw) b.Append("<tr><td>" + H(r.K) + "<td>" + H(r.V));
             foreach (var f in s.ScanFindings.Where(f => f.Level == Lv.Info || f.Level == Lv.Pass)) b.Append("<tr><td>" + H(f.Cat) + "<td>" + H(f.Title + ". " + f.Detail));

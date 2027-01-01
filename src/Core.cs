@@ -14,13 +14,15 @@ namespace KiemDinh
     public class Finding
     {
         public Lv Level; public string Cat; public string Title; public string Detail;
+        public bool Own;      // nguồn gốc chưa rõ: không phải thứ để trả giá
         public Finding(Lv l, string c, string t, string d) { Level = l; Cat = c; Title = t; Detail = d; }
     }
 
     // Một mục phải kiểm (tự động hoặc do người dùng chấm)
     public class Check
     {
-        public string Key, Name, Detail = "", Note = "";
+        public string Key, Name, Detail = "", Note = "", Head = "", Choice = "";
+        public string Past = "";      // lỗi nặng ở lần chạy trước; chạy lại đạt cũng không xóa
         public Lv Status = Lv.None;
         public bool Manual;
         public List<Finding> Extra = new List<Finding>();   // cảnh báo kèm theo (nhiệt, tụt xung...)
@@ -32,7 +34,7 @@ namespace KiemDinh
 
     public class DiskInfo
     {
-        public int Index; public string Model = ""; public ulong Size; public int Bus; public int Media; public int Health = -1;
+        public int Index; public string Model = ""; public ulong Size; public int Bus; public int Media; public int Health = -1; public System.Management.ManagementObject Wmi;
         public bool IsUsb { get { return Bus == 7; } }
         public bool SmartOk; public string SmartText = "";
         public string BusName
@@ -58,11 +60,13 @@ namespace KiemDinh
         public List<Finding> Carry = new List<Finding>();      // sập nguồn lần chạy trước
         public List<Check> Checks = new List<Check>();
         public string Price = "";
+        public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
 
         public Session()
         {
             Checks.Add(new Check("match", "Cấu hình đúng tin rao", true));
             Checks.Add(new Check("smart", "Sức khỏe ổ cứng (SMART)", false));
+            Checks.Add(new Check("battery", "Pin", false));
             Checks.Add(new Check("disk", "Đọc thử ổ cứng", false));
             Checks.Add(new Check("ram", "RAM", false));
             Checks.Add(new Check("cpu", "CPU chạy tải", false));
@@ -90,9 +94,10 @@ namespace KiemDinh
                 {
                     string d = c.Detail;
                     if (c.Note.Trim() != "") d = (d == "" ? "" : d + " ") + "Ghi chú: " + c.Note.Trim();
-                    string t = c.Name + (c.Status == Lv.Pass ? ": tốt" : c.Status == Lv.Warn ? ": có vấn đề nhẹ" : ": LỖI");
+                    string t = c.Head != "" ? c.Head : c.Name + (c.Status == Lv.Pass ? ": tốt" : c.Status == Lv.Warn ? ": có vấn đề nhẹ" : ": LỖI");
                     l.Add(new Finding(c.Status, c.Name, t, d));
                 }
+                if (c.Past != "" && c.Status != Lv.Fail) l.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần chạy trước", c.Past + " Lỗi lúc có lúc không vẫn là lỗi phần cứng."));
                 l.AddRange(c.Extra);
             }
             return l;
@@ -106,11 +111,16 @@ namespace KiemDinh
             v.Fails = f.Count(x => x.Level == Lv.Fail);
             v.Warns = f.Count(x => x.Level == Lv.Warn);
             v.Missing = Missing();
-            bool started = Checks.Any(c => c.Done && c.Key != "smart");
+            bool started = Checks.Any(c => c.Done && c.Key != "smart" && c.Key != "battery");
             if (v.Fails > 0)
             {
                 v.Level = Lv.Fail; v.Title = "Không nên mua";
                 v.Text = "Có " + v.Fails + " lỗi nặng. Chỉ cân nhắc nếu người bán sửa xong rồi cho kiểm tra lại từ đầu.";
+            }
+            else if (f.Any(x => x.Own))
+            {
+                v.Level = Lv.Fail; v.Title = "Chưa được trả tiền";
+                v.Text = "Máy có dấu hiệu chưa thuộc quyền người bán. Chỉ mua khi họ gỡ xong quản lý trước mặt bạn và có giấy tờ rõ ràng.";
             }
             else if (v.Missing.Count > 0)
             {
@@ -201,35 +211,45 @@ namespace KiemDinh
 
         // ---- Nhật ký: nếu máy sập giữa bài test thì lần mở sau biết ngay ----
         static string JournalPath { get { return Path.Combine(ReportsDir(), "dang-test.txt"); } }
-        public static void JournalStart(string serial, string test)
+        static string CrashPath { get { return Path.Combine(ReportsDir(), "sap-may.txt"); } }
+        static bool mine;      // chỉ xóa nhật ký do chính lần mở này tạo ra
+        static string Id(string serial) { return Environment.MachineName + "/" + serial; }
+        static void Write(string path, string text)
         {
-            try
-            {
-                using (var fs = new FileStream(JournalPath, FileMode.Create, FileAccess.Write, FileShare.Read, 4096, FileOptions.WriteThrough))
-                {
-                    var b = Encoding.UTF8.GetBytes(Environment.MachineName + "/" + serial + "\n" + test + "\n" + DateTime.UtcNow.Ticks);
-                    fs.Write(b, 0, b.Length); fs.Flush(true);
-                }
-            }
-            catch { }
+            using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 4096, FileOptions.WriteThrough))
+            { var b = Encoding.UTF8.GetBytes(text); fs.Write(b, 0, b.Length); fs.Flush(true); }
         }
-        public static void JournalEnd() { try { File.Delete(JournalPath); } catch { } }
+        public static void JournalStart(string serial, string test)
+        { try { mine = true; Write(JournalPath, Id(serial) + "\n" + test + "\n" + DateTime.UtcNow.Ticks); } catch { } }
+        public static void JournalEnd() { if (mine) try { File.Delete(JournalPath); mine = false; } catch { } }
+
+        // Lỗi sập được chuyển sang file riêng và giữ lại tới khi người dùng xác nhận đó là do mình tắt máy
         public static Finding JournalCheck(string serial)
         {
             try
             {
-                if (!File.Exists(JournalPath)) return null;
-                var l = File.ReadAllText(JournalPath).Split('\n');
-                if (l.Length < 3 || l[0] != Environment.MachineName + "/" + serial) return null;
-                var when = new DateTime(long.Parse(l[2]), DateTimeKind.Utc);
-                var boot = DateTime.UtcNow - TimeSpan.FromMilliseconds(Native.GetTickCount64());
-                JournalEnd();
-                if (boot > when)
-                    return new Finding(Lv.Fail, "Sập máy", "Máy tự tắt hoặc khởi động lại khi đang chạy bài: " + l[1],
-                        "Lúc " + when.ToLocalTime().ToString("HH:mm dd/MM/yyyy") + ". Thường do nguồn yếu, quá nhiệt, hoặc lỗi main/card/RAM. Nếu chính bạn tắt máy lúc đó thì bỏ qua và chạy lại bài này.");
-                return new Finding(Lv.Warn, "Dừng đột ngột", "Lần trước app bị đóng khi đang chạy bài: " + l[1], "Hãy chạy lại bài này cho chắc.");
+                if (!mine && File.Exists(JournalPath))
+                {
+                    var j = File.ReadAllText(JournalPath).Split('\n');
+                    if (j.Length >= 3 && j[0] == Id(serial))
+                    {
+                        var at = new DateTime(long.Parse(j[2]), DateTimeKind.Utc);
+                        bool reboot = DateTime.UtcNow - TimeSpan.FromMilliseconds(Native.GetTickCount64()) > at;
+                        if (reboot || !File.Exists(CrashPath)) Write(CrashPath, j[0] + "\n" + j[1] + "\n" + j[2] + "\n" + (reboot ? "1" : "0"));
+                        File.Delete(JournalPath);
+                    }
+                }
+                if (!File.Exists(CrashPath)) return null;
+                var l = File.ReadAllText(CrashPath).Split('\n');
+                if (l.Length < 4 || l[0] != Id(serial)) return null;
+                var when = new DateTime(long.Parse(l[2]), DateTimeKind.Utc).ToLocalTime().ToString("HH:mm dd/MM/yyyy");
+                if (l[3] == "1") return new Finding(Lv.Fail, "Sập máy", "Máy tự tắt hoặc khởi động lại khi đang chạy bài: " + l[1], "Lúc " + when + ". Thường do nguồn yếu, quá nhiệt, hoặc lỗi main, card, RAM.");
+                return new Finding(Lv.Warn, "Dừng đột ngột", "Lần trước app bị đóng đột ngột khi đang chạy bài: " + l[1], "Lúc " + when + ". Hãy chạy lại bài này cho chắc.");
             }
             catch { return null; }
         }
+        public static void CrashForget() { try { File.Delete(CrashPath); } catch { } }
+
+        public static bool OnBattery() { Native.POWER p; return Native.GetSystemPowerStatus(out p) && p.AC == 0; }
     }
 }

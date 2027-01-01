@@ -72,8 +72,11 @@ namespace KiemDinh
 
         public static void RunOne(Session s, string key, int secs, Ctx x)
         {
-            var c = s.C(key); c.Status = Lv.None; c.Detail = ""; c.Extra.Clear(); DateTime from = DateTime.Now;
+            var c = s.C(key); DateTime from = DateTime.Now; bool bat = Util.OnBattery();
+            if (c.Status == Lv.Fail || c.Extra.Any(f => f.Level == Lv.Fail)) c.Past = (c.Detail + " " + string.Join(" ", c.Extra.Where(f => f.Level == Lv.Fail).Select(f => f.Title + ".").ToArray())).Trim();
+            c.Status = Lv.None; c.Detail = ""; c.Extra = new List<Finding>();
             Util.JournalStart(s.Serial, c.Name); Outcome o = null;
+            using (var w = new Timer(_ => { if (Util.OnBattery()) bat = true; }, null, 1000, 1000))
             try
             {
                 switch (key)
@@ -81,17 +84,19 @@ namespace KiemDinh
                     case "disk": o = Stress.Disk(x, secs, s.Disks); break;
                     case "ram": o = Stress.Ram(x, secs); break;
                     case "cpu": o = Stress.Cpu(x, secs); break;
-                    default: o = Gpu.RunAll(x, secs, key); break;
+                    default: o = Gpu.RunAll(x, secs, key, s.HiddenGpu); break;
                 }
             }
             catch (Exception e) { Program.Log(e); o = new Outcome(Lv.None, "Không chạy được: " + e.Message); }
             finally { Util.JournalEnd(); }
             if (o == null) { c.Detail = "Đã dừng giữa chừng."; return; }
+            if (bat && o.Status == Lv.Pass && (key == "cpu" || key == "gpu" || key == "combo")) { o.Status = Lv.None; o.Detail = "Máy chạy bằng pin trong lúc test nên CPU và card bị giảm sức. Cắm sạc rồi chạy lại. " + o.Detail; o.Extra.Clear(); }
             // lỗi Windows ghi lại đúng trong lúc chạy tải
             var ev = Scanner.ReadEvents(from);
             if (ev.WheaFatal > 0) o.Extra.Add(new Finding(Lv.Fail, c.Name, "Windows ghi lỗi phần cứng nặng khi đang chạy: " + c.Name, ev.WheaFatal + " lỗi WHEA."));
             else if (ev.WheaFixed > 0) o.Extra.Add(new Finding(Lv.Warn, c.Name, "Windows ghi lỗi phần cứng tự sửa khi đang chạy: " + c.Name, ev.WheaFixed + " lỗi WHEA."));
             if (ev.Gpu > 0 && o.Status != Lv.Fail) o.Extra.Add(new Finding(Lv.Fail, c.Name, "Driver card bị treo khi đang chạy: " + c.Name, "Card không ổn định."));
+            if (o.Extra.Any(f => f.Level == Lv.Fail) && o.Status == Lv.Pass) o.Status = Lv.Warn;
             c.Status = o.Status; c.Detail = o.Detail; c.Extra = o.Extra;
         }
     }

@@ -24,10 +24,11 @@ namespace KiemDinh
             if (kind == 1)
             {
                 double a = 1.0 + (seed & 1023) / 1024.0, b = 0.5, c = 1.25, d = 2.0;
-                for (int i = 0; i < 300000; i++)
+                for (int i = 0; i < 200000; i++)
                 {
-                    a = a * 1.0000001 + b * 0.3; b = b * 0.9999999 - c * 0.2; c = c * 0.7 + d * 0.1; d = d * 0.8 + Math.Sqrt(a * a + 1.0) * 0.05;
-                    if (a > 1e6) a = a / 1e6 + 1;
+                    // luôn giữ số trong [1, 2) để không tràn: mỗi vòng đều là phép tính thật
+                    a = a * 1.618033988 + b * 0.37; b = b * 1.324717957 + c * 0.29; c = Math.Sqrt(c * d + 0.7); d = d * 1.4142135 / a + 0.5;
+                    a -= (long)a - 1; b -= (long)b - 1; c -= (long)c - 1; d -= (long)d - 1;
                 }
                 return h ^ (ulong)BitConverter.DoubleToInt64Bits(a + b) ^ (ulong)BitConverter.DoubleToInt64Bits(c - d);
             }
@@ -76,7 +77,7 @@ namespace KiemDinh
             public void Add(double t, double total) { if (lastT >= 0 && t - lastT >= 0.9) { v.Add((total - last) / (t - lastT)); last = total; lastT = t; } else if (lastT < 0) { last = total; lastT = t; } }
             public int DropPct()
             {
-                if (v.Count < 40) return 0;
+                if (v.Count < 20) return -1;      // chưa đủ số liệu thì không được nói là ổn định
                 int n = Math.Min(20, v.Count / 4);
                 double a = Med(v.Skip(2).Take(n)), b = Med(v.Skip(v.Count - n));
                 return a <= 0 ? 0 : (int)Math.Round((1 - b / a) * 100);
@@ -84,20 +85,46 @@ namespace KiemDinh
             static double Med(IEnumerable<double> s) { var l = s.OrderBy(q => q).ToList(); return l[l.Count / 2]; }
         }
 
+        public static string SpeedText(int drop) { return drop < 0 ? "." : drop > 5 ? ", tốc độ giảm " + drop + "% khi nóng." : ", tốc độ ổn định."; }
+
+        // % tốc độ so với xung gốc do Windows đo; dưới 100 khi chạy tải là CPU đang bị ghìm
+        public class CpuClock : IDisposable
+        {
+            volatile bool end; readonly Thread th; readonly List<double> v = new List<double>();
+            public CpuClock()
+            {
+                th = new Thread(() =>
+                {
+                    while (!end)
+                    {
+                        foreach (var o in Scanner.Q("SELECT PercentProcessorPerformance FROM Win32_PerfFormattedData_Counters_ProcessorInformation WHERE Name='_Total'")) { double p = Scanner.N(o, "PercentProcessorPerformance"); if (p > 0) lock (v) v.Add(p); }
+                        for (int i = 0; i < 20 && !end; i++) Thread.Sleep(100);
+                    }
+                }) { IsBackground = true }; th.Start();
+            }
+            public double Late() { lock (v) { if (v.Count < 6) return -1; return v.Skip(v.Count / 2).Average(); } }
+            public void Dispose() { end = true; th.Join(5000); }
+            public void AddTo(Outcome o)
+            {
+                double p = Late(); if (p < 0) return; o.Detail += " CPU chạy ở " + Math.Round(p) + "% xung gốc.";
+                if (p < 70) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU bị ghìm còn " + Math.Round(p) + "% xung gốc", "Quá nóng, hoặc sạc không đủ công suất. Vệ sinh, thay keo, thử sạc đúng loại."));
+            }
+        }
+
         public static Outcome Cpu(Ctx x, int sec)
         {
             x.Set(0, "Chuẩn bị");
-            var c = new CpuLoad(); var r = new Rate(); c.Start(x.Inject); var sw = Stopwatch.StartNew();
+            var c = new CpuLoad(); var r = new Rate(); c.Start(x.Inject); var sw = Stopwatch.StartNew(); var clk = new CpuClock();
             while (sw.Elapsed.TotalSeconds < sec && !x.Cancel && c.Errors == 0)
             {
                 Thread.Sleep(250); r.Add(sw.Elapsed.TotalSeconds, c.Work);
                 x.Set(sw.Elapsed.TotalSeconds / sec, Environment.ProcessorCount + " luồng chạy hết công suất, " + c.Errors + " lỗi");
             }
-            c.Stop();
+            c.Stop(); clk.Dispose();
             if (c.Errors > 0) return new Outcome(Lv.Fail, "CPU tính sai " + c.Errors + " lần. CPU, RAM hoặc main không ổn định.");
             if (x.Cancel) return null;
             int drop = r.DropPct();
-            var o = new Outcome(Lv.Pass, "Chạy " + Span(sec) + ", 0 lỗi tính toán" + (drop > 5 ? ", tốc độ giảm " + drop + "% khi nóng." : ", tốc độ ổn định."));
+            var o = new Outcome(Lv.Pass, "Chạy " + Span(sec) + ", 0 lỗi tính toán" + SpeedText(drop)); clk.AddTo(o);
             if (drop >= 50) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU tụt " + drop + "% tốc độ khi nóng", "Tản nhiệt kém. Cần vệ sinh, thay keo tản nhiệt."));
             return o;
         }
@@ -129,7 +156,8 @@ namespace KiemDinh
                     if (p == IntPtr.Zero) break; blocks.Add(p);
                 }
                 if (blocks.Count < 4) return new Outcome(Lv.None, "RAM trống quá ít. Đóng bớt chương trình rồi chạy lại.");
-                double gb = blocks.Count * 64.0 / 1024; string cover = Math.Round(gb, 1) + " / " + Math.Round(ms.total / 1073741824.0) + " GB";
+                double gb = blocks.Count * 64.0 / 1024; if (x.Inject == "" && gb < ms.total / 1073741824.0 * 0.2) return new Outcome(Lv.None, "RAM trống quá ít, chỉ kiểm được " + Math.Round(gb, 1) + " GB. Đóng trình duyệt và các chương trình khác rồi chạy lại.");
+                string cover = Math.Round(gb, 1) + " / " + Math.Round(ms.total / 1073741824.0) + " GB";
                 long errors = 0; int pass = 0; int nt = Math.Max(1, Math.Min(Environment.ProcessorCount, 16)); var sw = Stopwatch.StartNew();
                 // luôn làm trọn ít nhất một lượt ghi + đọc lại trên toàn bộ vùng nhớ
                 while ((pass == 0 || sw.Elapsed.TotalSeconds < sec) && !x.Cancel && errors == 0)
@@ -161,8 +189,7 @@ namespace KiemDinh
                 }
                 if (errors > 0) return new Outcome(Lv.Fail, "RAM đọc sai " + errors + " ô nhớ. Một thanh RAM, khe cắm hoặc main bị lỗi.");
                 if (x.Cancel) return null;
-                if (gb < ms.total / 1073741824.0 * 0.2) return new Outcome(Lv.None, "Chỉ kiểm được " + cover + ", chưa đủ kết luận. Đóng trình duyệt và các chương trình khác rồi chạy lại.");
-                return new Outcome(Lv.Pass, "Kiểm tra " + cover + " (phần còn lại Windows đang dùng), " + pass + " lượt, 0 lỗi." + (gb < ms.total / 1073741824.0 * 0.4 ? " Mới kiểm được ít: nên đóng bớt chương trình rồi chạy lại." : ""));
+                return new Outcome(Lv.Pass, "Kiểm tra " + cover + " (phần còn lại Windows đang dùng), " + pass + " lượt, 0 lỗi." + (gb < ms.total / 1073741824.0 * 0.5 ? " Mới kiểm được ít: nên đóng bớt chương trình rồi chạy lại." : ""));
             }
             finally { foreach (var p in blocks) Native.VirtualFree(p, UIntPtr.Zero, 0x8000); }
         }
@@ -173,42 +200,58 @@ namespace KiemDinh
             var l = disks.Where(d => !d.IsUsb && d.Size > 0).ToList();
             if (l.Count == 0) return new Outcome(Lv.None, "Không thấy ổ cứng trong máy.");
             if (!Util.IsAdmin()) return new Outcome(Lv.None, "Cần mở app bằng quyền Admin để đọc thử ổ cứng.");
-            const int BUF = 4 << 20; IntPtr buf = Native.VirtualAlloc(IntPtr.Zero, (UIntPtr)BUF, 0x3000, 4);
-            var txt = new List<string>(); Lv worst = Lv.Pass;
-            try
+            var txt = new List<string>(); Lv worst = Lv.Pass; bool skipped = false;
+            for (int k = 0; k < l.Count && !x.Cancel; k++)
             {
-                for (int k = 0; k < l.Count && !x.Cancel; k++)
+                var d = l[k]; var r = new Reader { Disk = d, Sec = sec / (double)l.Count, Seed = k }; var th = new Thread(r.Run) { IsBackground = true }; th.Start(); double since = 0; long seen = -1; bool hung = false;
+                // ổ hỏng có thể treo rất lâu trong một lệnh đọc, nên đọc ở luồng riêng và không đứng chờ nó
+                while (!th.Join(250))
                 {
-                    var d = l[k]; double each = sec / (double)l.Count; int err = 0, slow = 0; long bytes = 0; double busy = 0; var rnd = new Random(1234 + k);
-                    using (var h = Native.CreateFile(@"\\.\PhysicalDrive" + d.Index, 0x80000000, 3, IntPtr.Zero, 3, 0x20000000, IntPtr.Zero))
+                    r.Cancel = x.Cancel; if (r.Calls != seen) { seen = r.Calls; since = 0; } else since += 0.25;
+                    x.Set((k + Math.Min(1, r.Time / r.Sec)) / l.Count, d.Model + ": đã đọc " + Math.Round(r.Bytes / 1e9, 1) + " GB rải khắp ổ, " + r.Err + " lỗi" + (since > 3 ? ", ổ phản hồi chậm" : ""));
+                    if (x.Cancel && since > 2) break; if (since > 30) { r.Cancel = true; hung = true; break; }
+                }
+                if (hung) { txt.Add(d.Model + ": treo hơn 30 giây khi đọc, ổ hỏng."); worst = Lv.Fail; continue; }
+                if (x.Cancel) break;
+                if (r.Denied || r.Bytes == 0 && r.Err == 0) { txt.Add(d.Model + ": Windows không cho đọc trực tiếp."); skipped = true; continue; }
+                double mbs = r.Busy > 0 ? r.Counted / r.Busy / 1e6 : 0, min = d.Bus == 8 ? 0 : d.Bus == 17 ? 300 : d.Media == 4 ? 100 : d.Media == 3 ? 25 : 0;
+                txt.Add(d.Model + ": đọc " + Math.Round(r.Bytes / 1e9, 1) + " GB, khoảng " + Math.Round(mbs) + " MB/s" + (mbs < min ? " (chậm bất thường)" : "") + ", " + r.Err + " lỗi" + (r.Slow > 0 ? ", " + r.Slow + " chỗ đọc rất chậm" : "") + ".");
+                if (r.Err > 0) worst = Lv.Fail; else if ((r.Slow > 2 || mbs < min) && worst != Lv.Fail) worst = Lv.Warn;
+            }
+            if (x.Cancel && worst != Lv.Fail) return null;
+            return new Outcome(skipped && worst != Lv.Fail ? Lv.None : worst, string.Join(" ", txt.ToArray()));
+        }
+
+        class Reader
+        {
+            public DiskInfo Disk; public double Sec, Time, Busy; public int Seed, Err, Slow; public long Bytes, Counted, Calls; public bool Denied; public volatile bool Cancel;
+            public void Run()
+            {
+                const int BUF = 4 << 20; IntPtr buf = Native.VirtualAlloc(IntPtr.Zero, (UIntPtr)BUF, 0x3000, 4); if (buf == IntPtr.Zero) return;
+                try
+                {
+                    using (var h = Native.CreateFile(@"\\.\PhysicalDrive" + Disk.Index, 0x80000000, 3, IntPtr.Zero, 3, 0x20000000, IntPtr.Zero))
                     {
-                        if (h.IsInvalid) { txt.Add(d.Model + ": không mở được để đọc."); if (worst == Lv.Pass) worst = Lv.None; continue; }
-                        var sw = Stopwatch.StartNew(); long span = (long)d.Size - 64L * BUF; int n = 0;
-                        while (sw.Elapsed.TotalSeconds < each && !x.Cancel && err < 5)
+                        if (h.IsInvalid) { Denied = true; return; }
+                        var sw = Stopwatch.StartNew(); long span = Math.Max(0, (long)Disk.Size - 17L * BUF); int n = Seed;
+                        while (sw.Elapsed.TotalSeconds < Sec && !Cancel && Err < 5)
                         {
-                            // mỗi lượt: nhảy tới một vùng rải đều khắp ổ rồi đọc liền 64 MB
-                            long pos = (long)(((n * 0.6180339887) % 1.0) * Math.Max(0, span)) / BUF * BUF; n++;
-                            for (int i = 0; i < 16 && !x.Cancel; i++)
+                            // nhảy tới một vùng rải đều khắp ổ rồi đọc liền 64 MB
+                            long pos = (long)(((n * 0.6180339887) % 1.0) * span) / BUF * BUF; n++;
+                            for (int i = 0; i < 16 && !Cancel; i++)
                             {
-                                int got; var t = Stopwatch.StartNew();
-                                bool ok = Native.SetFilePointerEx(h, pos + (long)i * BUF, IntPtr.Zero, 0) && Native.ReadFile(h, buf, BUF, out got, IntPtr.Zero) && got > 0;
-                                double dt = t.Elapsed.TotalSeconds;
-                                if (!ok) { err++; break; }
-                                if (dt > 1.5) slow++;
-                                bytes += BUF; if (i > 0) busy += dt;
+                                int got = 0; var t = Stopwatch.StartNew();
+                                bool ok = Native.SetFilePointerEx(h, pos + (long)i * BUF, IntPtr.Zero, 0) && Native.ReadFile(h, buf, BUF, out got, IntPtr.Zero); int e = ok ? 0 : Marshal.GetLastWin32Error();
+                                double dt = t.Elapsed.TotalSeconds; Calls++; Time = sw.Elapsed.TotalSeconds;
+                                if (e == 5 || e == 87 || e == 1 || e == 50) { Denied = true; return; }      // bị từ chối, không phải ổ hỏng
+                                if (!ok || got == 0) { Err++; break; }
+                                if (dt > 1.5) Slow++; Bytes += got; if (i > 0) { Busy += dt; Counted += got; }
                             }
-                            x.Set((k + Math.Min(1, sw.Elapsed.TotalSeconds / each)) / l.Count, d.Model + ": đã đọc " + Math.Round(bytes / 1e9, 1) + " GB rải khắp ổ, " + err + " lỗi");
                         }
-                        double mbs = busy > 0 ? bytes * 15.0 / 16 / busy / 1e6 : 0;
-                        txt.Add(d.Model + ": đọc " + Math.Round(bytes / 1e9, 1) + " GB, khoảng " + Math.Round(mbs) + " MB/s, " + err + " lỗi" + (slow > 0 ? ", " + slow + " chỗ đọc rất chậm" : "") + ".");
-                        if (err > 0) worst = Lv.Fail;
-                        else if (slow > 2 && worst != Lv.Fail) worst = Lv.Warn;
                     }
                 }
+                finally { Native.VirtualFree(buf, UIntPtr.Zero, 0x8000); }
             }
-            finally { Native.VirtualFree(buf, UIntPtr.Zero, 0x8000); }
-            if (x.Cancel && worst != Lv.Fail) return null;
-            return new Outcome(worst, string.Join(" ", txt.ToArray()));
         }
     }
 }

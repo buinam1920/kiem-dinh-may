@@ -27,15 +27,16 @@ namespace KiemDinh
         {
             var p = Page("Màn hình", "Tăng độ sáng tối đa, lau sạch màn rồi bấm nút bên dưới. Màn hình sẽ lần lượt hiện từng màu."); var l = new StackPanel();
             l.Children.Add(Bullets("Nền đen: tìm chấm sáng, vệt sáng ở viền (hở sáng).", "Nền trắng: tìm chấm đen, đốm ố, vùng ngả vàng.", "Đỏ, xanh lá, xanh dương: tìm điểm khác màu.", "Dải xám: các bậc phải đều, không sọc, không nháy."));
-            var b = Hz(Bt("Bắt đầu thử màn hình", ScreenTest, true)); b.Margin = new Thickness(0, 12, 0, 0); l.Children.Add(b); p.Children.Add(Box(l)); Judge(p, "screen", "Màn hình thế nào?", "Tốt", "Hở sáng nhẹ, 1-2 điểm chết", "Sọc, ố, nhiều điểm chết", null);
+            var b = Hz(Bt("Bắt đầu thử màn hình", ScreenTest, true)); b.Margin = new Thickness(0, 12, 0, 0); l.Children.Add(b); p.Children.Add(Box(l)); bool ran = false; screenDone = () => ran = true; tried = () => ran; Judge(p, "screen", "Màn hình thế nào?", "Tốt|p", "Hở sáng nhẹ, 1-2 điểm chết|w", "Sọc, ố, nhiều điểm chết|f");
         }
+        Action screenDone;
         void ScreenTest()
         {
             var w = new Window { Owner = this, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Background = Brushes.Black, Cursor = Cursors.None, WindowStartupLocation = WindowStartupLocation.Manual, Left = Left + 50, Top = Top + 50, Title = "Thử màn hình" };
             var tip = new TextBlock { Foreground = Brushes.White, Background = B("#CC000000"), FontSize = 20, Padding = new Thickness(18, 10, 18, 10), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 60) }; var g = new Grid(); g.Children.Add(tip); w.Content = g;
             var grad = new DrawingBrush(); var dg = new DrawingGroup(); for (int i = 0; i < 32; i++) dg.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb((byte)(i * 255 / 31), (byte)(i * 255 / 31), (byte)(i * 255 / 31))), null, new RectangleGeometry(new Rect(i, 0, 1.02, 1)))); grad.Drawing = dg; grad.Stretch = Stretch.Fill;
             var c = new Brush[] { Brushes.Black, Brushes.White, Brushes.Red, Brushes.Lime, Brushes.Blue, Brushes.Gray, grad }; string[] n = { "Đen", "Trắng", "Đỏ", "Xanh lá", "Xanh dương", "Xám", "Dải xám" }; int k = 0; var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.2) }; t.Tick += (s, e) => { t.Stop(); tip.Visibility = Visibility.Hidden; };
-            Action<int> go = d => { k += d; if (k < 0) k = 0; if (k >= c.Length) { w.Close(); return; } w.Background = c[k]; tip.Text = n[k] + " (" + (k + 1) + "/" + c.Length + ").  Bấm chuột hoặc phím cách: màu tiếp.  Esc: thoát"; tip.Visibility = Visibility.Visible; t.Stop(); t.Start(); };
+            Action<int> go = d => { k += d; if (k < 0) k = 0; if (k >= c.Length) { screenDone(); w.Close(); return; } w.Background = c[k]; tip.Text = n[k] + " (" + (k + 1) + "/" + c.Length + ").  Bấm chuột hoặc phím cách: màu tiếp.  Esc: thoát"; tip.Visibility = Visibility.Visible; t.Stop(); t.Start(); };
             w.MouseLeftButtonDown += (s, e) => go(1); w.MouseRightButtonDown += (s, e) => go(-1); w.KeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); else go(e.Key == Key.Left ? -1 : 1); }; w.Loaded += (s, e) => { w.WindowState = WindowState.Maximized; w.Activate(); }; go(0); w.ShowDialog(); t.Stop();
         }
 
@@ -83,8 +84,9 @@ namespace KiemDinh
                 }
                 return Native.CallNextHookEx(hook, code, w, lp);
             };
-            hook = Native.SetWindowsHookEx(13, proc, Native.GetModuleHandle(null), 0); leave = () => { Native.UnhookWindowsHookEx(hook); GC.KeepAlive(proc); };
-            Judge(p, "keys", "Bàn phím thế nào?", "Tốt", "Vài phím khó bấm, mờ chữ", "Liệt hoặc kẹt phím", "Máy không kèm phím");
+            hook = Native.SetWindowsHookEx(13, proc, Native.GetModuleHandle(null), 0); if (hook == IntPtr.Zero) { st.Text = "App không bắt được phím trên máy này. Đừng kết luận phím liệt: mở Notepad gõ thử từng phím."; st.Foreground = Amb; }
+            l.Background = Brushes.Transparent; l.MouseLeftButtonDown += (s, e) => { Keyboard.ClearFocus(); scroll.Focus(); }; tried = () => caps.Values.Count(z => z.Hit) >= 50; leave = () => { Native.UnhookWindowsHookEx(hook); GC.KeepAlive(proc); };
+            Judge(p, "keys", "Bàn phím thế nào?", "Tốt|p", "Vài phím khó bấm, mờ chữ|w", "Liệt hoặc kẹt phím, cần thay|w", "Máy không kèm phím|n");
         }
 
         // ---------- Chuột / touchpad ----------
@@ -95,7 +97,7 @@ namespace KiemDinh
             l.Children.Add(ug); l.Children.Add(T("Rồi làm ngay trong khung: bấm trái, bấm phải, bấm đúp, cuộn lên và xuống", 15, null, true, 12, 6)); var w = new WrapPanel();
             foreach (var k in new[] { "move|Rê kín khung", "left|Bấm trái", "right|Bấm phải", "dbl|Bấm đúp", "up|Cuộn lên", "down|Cuộn xuống" }) { var f = k.Split('|'); var t = new TextBlock { Text = "○ " + f[1], Foreground = Mut, Margin = new Thickness(0, 2, 20, 2), FontSize = 15 }; st[f[0]] = t; w.Children.Add(t); }
             l.Children.Add(w); ug.MouseLeftButtonDown += (s, e) => { Ok(st["left"]); if (e.ClickCount == 2) Ok(st["dbl"]); }; ug.MouseRightButtonDown += (s, e) => { Ok(st["right"]); e.Handled = true; }; ug.PreviewMouseWheel += (s, e) => { Ok(st[e.Delta > 0 ? "up" : "down"]); e.Handled = true; };
-            p.Children.Add(Box(l)); Judge(p, "touch", "Chuột, touchpad thế nào?", "Tốt", "Hơi kém nhạy", "Liệt, nhảy loạn", "Máy không kèm chuột");
+            p.Children.Add(Box(l)); tried = () => st.Values.All(t => t.Text.StartsWith("✓")); Judge(p, "touch", "Chuột, touchpad thế nào?", "Tốt|p", "Hơi kém nhạy|w", "Liệt, nhảy loạn, cần thay|w", "Máy không kèm chuột|n");
         }
         static void Ok(TextBlock t) { if (t.Text.StartsWith("○")) { t.Text = "✓" + t.Text.Substring(1); t.Foreground = Grn; t.FontWeight = FontWeights.SemiBold; } }
 
@@ -107,7 +109,7 @@ namespace KiemDinh
         }
         void PageAudio()
         {
-            var p = Page("Loa và micro", "Chỉnh âm lượng khoảng 50% trước khi bấm."); var l = new StackPanel(); var msg = T("", 15, Mut, false, 2); System.Media.SoundPlayer sp = null; Action<byte[]> play = b => { try { if (sp != null) sp.Stop(); sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); msg.Text = "Đang phát. Không nghe gì thì kiểm tra âm lượng và loa đang chọn."; } catch (Exception e) { msg.Text = "Không phát được: " + e.Message; } };
+            var p = Page("Loa và micro", "Chỉnh âm lượng khoảng 50% trước khi bấm."); var l = new StackPanel(); var msg = T("", 15, Mut, false, 2); System.Media.SoundPlayer sp = null; bool left = false, played = false, recorded = false; Action<byte[]> play = b => { try { played = true; if (sp != null) sp.Stop(); sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); msg.Text = "Đang phát. Không nghe gì thì kiểm tra âm lượng và loa đang chọn."; } catch (Exception e) { msg.Text = "Không phát được: " + e.Message; } };
             Func<double, double> beep = t => Math.Sin(2 * Math.PI * 520 * t) * (t % 0.5 < 0.35 ? 1 : 0), none = t => 0; Func<double, double> sweep = t => Math.Sin(2 * Math.PI * 80 * 5 / Math.Log(100) * (Math.Exp(t / 5 * Math.Log(100)) - 1)); l.Children.Add(T("Loa", 17, null, true, 0, 8));
             l.Children.Add(Wr(Bt("Loa trái", () => play(Wav(2, beep, none))), Bt("Loa phải", () => play(Wav(2, none, beep))), Bt("Từ trầm tới bổng (nghe rè)", () => play(Wav(5, sweep, sweep))))); l.Children.Add(msg); p.Children.Add(Box(l));
             l = new StackPanel(); l.Children.Add(T("Micro", 17, null, true, 0, 8)); var mm = T("Bấm rồi nói vài câu trong 4 giây, app sẽ phát lại.", 15, Mut, false, 0, 8); l.Children.Add(mm); Button rec = null;
@@ -116,24 +118,25 @@ namespace KiemDinh
                 string f = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kdm" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".wav"); rec.IsEnabled = false; if (sp != null) sp.Stop();
                 try
                 {
-                    Func<string, int> mci = c => Native.mciSendString(c, null, 0, IntPtr.Zero); mci("close kdmic"); int r = mci("open new type waveaudio alias kdmic"); if (r == 0) { mci("set kdmic bitspersample 16 channels 1 samplespersec 16000 bytespersec 32000 alignment 2"); r = mci("record kdmic"); }
+                    Func<string, int> mci = c => Native.mciSendString(c, null, 0, IntPtr.Zero); mci("close kdmic"); int r = mci("open new type waveaudio alias kdmic"); if (r == 0) { mci("set kdmic format tag pcm bitspersample 16 channels 1 samplespersec 44100 bytespersec 88200 alignment 2"); r = mci("record kdmic"); }
                     if (r != 0) { mci("close kdmic"); mm.Text = "Không thu được. Máy không có micro, hoặc Windows đang chặn micro (Settings, Privacy, Microphone)."; return; }
-                    for (int i = 4; i > 0; i--) { mm.Text = "Đang thu, hãy nói... " + i; await Task.Delay(1000); }
-                    mci("stop kdmic"); mci("save kdmic \"" + f + "\""); mci("close kdmic"); var b = File.ReadAllBytes(f); int peak = 0; for (int i = 44; i + 1 < b.Length; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(b, i)));
-                    if (peak < 250) mm.Text = "Hầu như không có tiếng. Micro hỏng, bị tắt hoặc bị Windows chặn."; else { mm.Text = "Thu được tiếng, mức " + Math.Min(100, peak * 100 / 20000) + "%. Đang phát lại."; sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); }
+                    for (int i = 4; i > 0; i--) { mm.Text = "Đang thu, hãy nói... " + i; await Task.Delay(1000); if (left) return; }
+                    mci("stop kdmic"); mci("save kdmic \"" + f + "\""); mci("close kdmic"); var b = File.ReadAllBytes(f); int peak = 0; bool b8 = BitConverter.ToInt16(b, 34) == 8; recorded = true;
+                    if (b8) for (int i = 60; i < b.Length; i++) peak = Math.Max(peak, Math.Abs(b[i] - 128) * 256); else for (int i = 60; i + 1 < b.Length; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(b, i)));
+                    if (peak < (b8 ? 600 : 250)) mm.Text = "Hầu như không có tiếng. Micro hỏng, bị tắt hoặc bị Windows chặn."; else { mm.Text = "Thu được tiếng, mức " + Math.Min(100, peak * 100 / 20000) + "%. Đang phát lại."; sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); }
                 }
                 catch (Exception e) { mm.Text = "Không thu được: " + e.Message; } finally { rec.IsEnabled = true; try { File.Delete(f); } catch { } }
-            }); l.Children.Add(Hz(rec)); p.Children.Add(Box(l)); leave = () => { if (sp != null) sp.Stop(); Native.mciSendString("close kdmic", null, 0, IntPtr.Zero); };
-            Judge(p, "audio", "Loa và micro thế nào?", "Tốt", "Loa hơi rè, mic nhỏ", "Mất loa hoặc mic", "Máy không có loa, mic");
+            }); l.Children.Add(Hz(rec)); p.Children.Add(Box(l)); tried = () => played && recorded; leave = () => { left = true; if (sp != null) sp.Stop(); Native.mciSendString("close kdmic", null, 0, IntPtr.Zero); };
+            Judge(p, "audio", "Loa và micro thế nào?", "Tốt|p", "Loa hơi rè, mic nhỏ|w", "Mất loa hoặc mic, cần sửa|w", "Máy không có loa, mic|n");
         }
 
         // ---------- Webcam ----------
         void PageCam()
         {
-            var p = Page("Webcam", "Nhớ mở nắp che camera nếu có."); var l = new StackPanel(); var t = T("Đang tìm webcam...", 15, null, true, 0, 10); l.Children.Add(t);
-            l.Children.Add(Wr(Bt("Mở camera", () => { try { if (Registry.ClassesRoot.OpenSubKey("microsoft.windows.camera") == null) throw new Exception(); Process.Start(new ProcessStartInfo("microsoft.windows.camera:") { UseShellExecute = true }); } catch { CamWeb(); } }, true), Bt("Mở bằng trình duyệt", CamWeb))); l.Children.Add(T("Nhìn xem hình có rõ, có sọc hay ám màu không. Đèn báo cạnh camera phải sáng.", 15, Mut, false, 4)); p.Children.Add(Box(l));
+            var p = Page("Webcam", "Nhớ mở nắp che camera nếu có."); bool opened = false; var l = new StackPanel(); var t = T("Đang tìm webcam...", 15, null, true, 0, 10); l.Children.Add(t);
+            l.Children.Add(Wr(Bt("Mở camera", () => { opened = true; try { if (Registry.ClassesRoot.OpenSubKey("microsoft.windows.camera") == null) throw new Exception(); Process.Start(new ProcessStartInfo("microsoft.windows.camera:") { UseShellExecute = true }); } catch { CamWeb(); } }, true), Bt("Mở bằng trình duyệt", () => { opened = true; CamWeb(); }))); l.Children.Add(T("Nhìn xem hình có rõ, có sọc hay ám màu không. Đèn báo cạnh camera phải sáng.", 15, Mut, false, 4)); p.Children.Add(Box(l));
             Task.Run(() => Scanner.Q("SELECT Name FROM Win32_PnPEntity WHERE PNPClass='Camera' OR PNPClass='Image'").Select(o => Scanner.S(o, "Name")).ToArray()).ContinueWith(r => Dispatcher.BeginInvoke((Action)(() => t.Text = r.IsFaulted || r.Result.Length == 0 ? "Windows không thấy webcam nào." : "Windows nhận: " + string.Join(", ", r.Result))));
-            Judge(p, "cam", "Webcam thế nào?", "Tốt", "Mờ, nhiễu", "Không lên hình", "Máy không có webcam");
+            tried = () => opened; Judge(p, "cam", "Webcam thế nào?", "Tốt|p", "Mờ, nhiễu|w", "Không lên hình, cần sửa|w", "Máy không có webcam|n");
         }
         void CamWeb()
         {
@@ -157,7 +160,7 @@ namespace KiemDinh
         }
         void PagePorts()
         {
-            var p = Page("Cổng, sạc và mạng", "Cắm một USB hoặc chuột vào từng cổng. App tự đếm số cổng nhận."); var l = new StackPanel(); var usb = T("Đang xem các cổng USB...", 15, null, true); var list = T("", 14, Mut, false, 2); l.Children.Add(T("USB", 17, null, true, 0, 4)); l.Children.Add(usb); l.Children.Add(list); p.Children.Add(Box(l)); TextBlock pow = null;
+            var p = Page("Cổng, sạc và mạng", "Cắm chuột hoặc một USB khác vào từng cổng, app tự đếm. Đừng rút USB đang chứa app này."); var l = new StackPanel(); var usb = T("Đang xem các cổng USB...", 15, null, true); var list = T("", 14, Mut, false, 2); l.Children.Add(T("USB", 17, null, true, 0, 4)); l.Children.Add(usb); l.Children.Add(list); p.Children.Add(Box(l)); TextBlock pow = null;
             Native.POWER pw; bool hasBat = Native.GetSystemPowerStatus(out pw) && (pw.Flag & 128) == 0; if (hasBat) { l = new StackPanel(); l.Children.Add(T("Sạc", 17, null, true, 0, 4)); pow = T("", 15, null, true); l.Children.Add(pow); l.Children.Add(T("Rút sạc ra rồi cắm lại. Lay nhẹ đầu sạc xem có chập chờn không.", 14, Mut, false, 2)); p.Children.Add(Box(l)); }
             l = new StackPanel(); l.Children.Add(T("Mạng", 17, null, true, 0, 4)); var net = T("Đang xem Wi-Fi, Bluetooth...", 15); l.Children.Add(net); p.Children.Add(Box(l)); l = new StackPanel(); l.Children.Add(T("Tự thử thêm", 17, null, true, 0, 4)); l.Children.Add(Bullets("HDMI/DisplayPort: cắm màn rời hoặc tivi nếu có.", "Jack tai nghe, khe thẻ nhớ, cổng mạng LAN.", "Wi-Fi: kết nối thử bằng 4G phát từ điện thoại.")); p.Children.Add(Box(l));
             bool stop = false, sawAc = false, sawBat = false, loading = false; var seen = new Dictionary<string, string>(); HashSet<string> first = null; var tm = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
@@ -172,16 +175,19 @@ namespace KiemDinh
             {
                 var w = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 && !n.Description.Contains("Virtual")).ToList(); bool bt = Scanner.Q("SELECT Name FROM Win32_PnPEntity WHERE PNPClass='Bluetooth'").Count > 0;
                 return "Wi-Fi: " + (w.Count == 0 ? "không thấy" : w[0].Description + (w[0].OperationalStatus == OperationalStatus.Up ? ", đang kết nối" : ", chưa kết nối")) + "\nBluetooth: " + (bt ? "có" : "không thấy hoặc đang tắt");
-            }).ContinueWith(r => Dispatcher.BeginInvoke((Action)(() => net.Text = r.IsFaulted ? "Không đọc được, hãy tự thử kết nối." : r.Result))); Judge(p, "ports", "Cổng, sạc, mạng thế nào?", "Tốt", "Một cổng lỏng hoặc lỗi", "Lỗi sạc, lỗi Wi-Fi", null);
+            }).ContinueWith(r => Dispatcher.BeginInvoke((Action)(() => net.Text = r.IsFaulted ? "Không đọc được, hãy tự thử kết nối." : r.Result))); tried = () => seen.Count > 0; Judge(p, "ports", "Cổng, sạc, mạng thế nào?", "Tốt|p", "Một cổng lỏng hoặc lỗi|w", "Wi-Fi lỗi, cần sửa|w", "Không nhận sạc|f");
         }
 
         // ---------- Ngoại hình ----------
         void PageBody()
         {
-            var p = Page("Ngoại hình", "Nhìn kỹ ở chỗ sáng."); var l = new StackPanel();
-            if (S.IsLaptop) l.Children.Add(Bullets("Bản lề: mở đóng chậm, không kêu, không hở mép màn.", "Vỏ: không phồng dưới touchpad hay bàn phím (pin phồng rất nguy hiểm).", "Ốc dưới đáy: đủ ốc, không toét đầu (dấu hiệu từng sửa).", "Quạt: không kêu lạch cạch khi chạy tải.", "Cạnh và cổng: không có vết vào nước, rỉ sét.", "Tem và số serial dưới đáy khớp với: " + (S.Serial == "" ? "(không đọc được)" : S.Serial)));
-            else l.Children.Add(Bullets("Mở nắp thùng: không có tụ phồng, vết cháy, bụi dày.", "Card: ốc không toét, tem còn, quạt quay đều, không võng.", "Nguồn: xem tem ghi rõ hãng và số W, không dùng nguồn vô danh.", "Quạt không kêu lạch cạch khi chạy tải.", "Chân cắm HDMI/DisplayPort không rỉ sét (dấu hiệu card đào để nơi ẩm)."));
-            p.Children.Add(Box(l)); Judge(p, "body", "Ngoại hình thế nào?", "Tốt", "Trầy, cấn nhẹ", "Phồng pin, vào nước, từng sửa", null);
+            var p = Page("Ngoại hình", "Nhìn kỹ ở chỗ sáng."); p.Children.Add(Box(BodyList()));
+            Judge(p, "body", "Ngoại hình thế nào?", "Tốt|p", "Trầy, cấn nhẹ|w", "Pin phồng, phải thay ngay|w", "Vào nước, cháy, sửa chắp vá|f");
+        }
+        UIElement BodyList()
+        {
+            if (S.IsLaptop) return Bullets("Bản lề: mở đóng chậm, không kêu, không hở mép màn.", "Vỏ: không phồng dưới touchpad hay bàn phím (pin phồng rất nguy hiểm).", "Ốc dưới đáy: đủ ốc, không toét đầu (dấu hiệu từng sửa).", "Quạt: không kêu lạch cạch khi chạy tải.", "Cạnh và cổng: không có vết vào nước, rỉ sét.", "Tem và số serial dưới đáy khớp với: " + (S.Serial == "" ? "(không đọc được)" : S.Serial));
+            return Bullets("Mở nắp thùng: không có tụ phồng, vết cháy, bụi dày.", "Card: ốc không toét, tem còn, quạt quay đều, không võng.", "Nguồn: xem tem ghi rõ hãng và số W, không dùng nguồn vô danh.", "Quạt không kêu lạch cạch khi chạy tải.", "Chân cắm HDMI/DisplayPort không rỉ sét (dấu hiệu card đào để nơi ẩm).");
         }
     }
 }

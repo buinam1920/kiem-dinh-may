@@ -14,7 +14,8 @@ namespace KiemDinh
     public class GpuAdapter
     {
         public int Index; public string Name; public ulong Dedicated; public uint Vendor; public uint LuidLo; public int LuidHi;
-        public bool IsDiscrete { get { return Dedicated >= (900UL << 20); } }
+        public int Uma = -1;     // 1: dùng chung RAM (card tích hợp), 0: card rời, -1: không hỏi được
+        public bool IsDiscrete { get { return Uma == 0 || Uma < 0 && Dedicated >= (900UL << 20); } }
     }
 
     public class GpuDead : Exception { public GpuDead(string m) : base(m) { } }
@@ -41,7 +42,8 @@ namespace KiemDinh
 
         uint h; Process smi; volatile bool end; readonly Thread th; readonly bool isNv;
         public double Temp = -1, Watt = -1, MaxTemp = -1, MaxWatt = -1;
-        public GpuSensor(GpuAdapter a)
+        readonly EventHandler quit;
+        public GpuSensor(GpuAdapter a, bool onlyNv)
         {
             try { var o = new OpenLuid { Lo = a.LuidLo, Hi = a.LuidHi }; if (D3DKMTOpenAdapterFromLuid(ref o) == 0) h = o.H; } catch { }
             isNv = a.Vendor == 0x10DE;
@@ -53,12 +55,12 @@ namespace KiemDinh
                     string want = a.Name.Replace("NVIDIA ", "");
                     smi.OutputDataReceived += (s, e) =>
                     {
-                        if (e.Data == null) return; var c = e.Data.Split(','); if (c.Length < 3 || c[0].Replace("NVIDIA ", "").Trim() != want) return;
+                        if (e.Data == null) return; var c = e.Data.Split(','); if (c.Length < 3 || !onlyNv && c[0].Replace("NVIDIA ", "").Trim() != want) return;
                         double t, w;
                         if (double.TryParse(c[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out t)) { Temp = t; MaxTemp = Math.Max(MaxTemp, t); }
                         if (double.TryParse(c[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out w)) { Watt = w; MaxWatt = Math.Max(MaxWatt, w); }
                     };
-                    smi.Start(); smi.BeginOutputReadLine(); var me = smi; AppDomain.CurrentDomain.ProcessExit += (s, e) => { try { me.Kill(); } catch { } };
+                    smi.Start(); smi.BeginOutputReadLine(); var me = smi; quit = (s, e) => { try { me.Kill(); } catch { } }; AppDomain.CurrentDomain.ProcessExit += quit;
                 }
                 catch { smi = null; }
             th = new Thread(() => { while (!end) { Poll(); Thread.Sleep(1000); } }) { IsBackground = true }; th.Start();
@@ -82,7 +84,7 @@ namespace KiemDinh
         public string MaxText { get { return (MaxTemp > 0 ? "nóng nhất " + Math.Round(MaxTemp) + "°C" : "không đọc được nhiệt độ") + (MaxWatt > 0 ? ", cao nhất " + Math.Round(MaxWatt) + " W" : ""); } }
         public void Dispose()
         {
-            end = true; th.Join(3000);
+            end = true; th.Join(3000); if (quit != null) AppDomain.CurrentDomain.ProcessExit -= quit;
             if (smi != null) { try { smi.Kill(); } catch { } smi.Dispose(); }
             if (h != 0) { try { D3DKMTCloseAdapter(ref h); } catch { } h = 0; }
         }
@@ -101,6 +103,7 @@ namespace KiemDinh
         delegate int DShader(IntPtr t, byte* code, IntPtr len, IntPtr link, out IntPtr o);
         delegate int DBlend(IntPtr t, void* desc, out IntPtr o);
         delegate int DReason(IntPtr t);
+        delegate int DFeature(IntPtr t, int feature, void* data, uint size);
         delegate void DSetShader(IntPtr t, IntPtr s, IntPtr a, uint n);
         delegate void DSetN(IntPtr t, uint slot, uint n, IntPtr* p);
         delegate void DSetUav(IntPtr t, uint slot, uint n, IntPtr* p, uint* cnt);
@@ -143,7 +146,22 @@ namespace KiemDinh
             finally { Marshal.Release(f); }
             // Màn hình ảo (Parsec, phần mềm điều khiển từ xa) làm một card hiện ra hai lần: chỉ giữ đúng số card Windows biết
             var real = Scanner.Q("SELECT Name FROM Win32_VideoController").Select(o => Scanner.S(o, "Name")).ToList();
-            return l.GroupBy(g => g.Name).SelectMany(g => g.Take(Math.Max(1, real.Count(n => n == g.Key)))).ToList();
+            foreach (var g in l) g.Uma = AskUma(g);
+            // card rời mạnh nhất đứng đầu: laptop Ryzen hay cấp 1-4 GB cho card tích hợp nên không thể dựa vào dung lượng
+            return l.GroupBy(g => g.Name).SelectMany(g => g.Take(Math.Max(1, real.Count(n => n == g.Key)))).OrderByDescending(g => g.IsDiscrete).ThenByDescending(g => g.Dedicated).ToList();
+        }
+        static readonly Dictionary<long, int> uma = new Dictionary<long, int>();
+        static int AskUma(GpuAdapter g)
+        {
+            long key = ((long)g.LuidHi << 32) | g.LuidLo; int r; lock (uma) if (uma.TryGetValue(key, out r)) return r;
+            IntPtr f = Factory(), a = IntPtr.Zero, d = IntPtr.Zero, c = IntPtr.Zero; r = -1; uint fl;
+            try
+            {
+                if (F<DEnum>(f, 12)(f, (uint)g.Index, out a) >= 0 && D3D11CreateDevice(a, 0, IntPtr.Zero, 0, new uint[] { 0xb000 }, 1, 7, out d, out fl, out c) >= 0)
+                { int* o = stackalloc int[8]; if (F<DFeature>(d, 33)(d, 14, o, 32) >= 0) r = o[7] != 0 ? 1 : 0; }
+            }
+            catch { }
+            Rel(ref c); Rel(ref d); Rel(ref a); Rel(ref f); lock (uma) uma[key] = r; return r;
         }
 
         IntPtr ad, dev, ctx, cb, res, resUav, stage;
@@ -288,11 +306,18 @@ namespace KiemDinh
             uint* d = stackalloc uint[66]; for (int i = 0; i < 66; i++) d[i] = 0;
             for (int i = 0; i < 8; i++) { uint* q = d + 2 + i * 8; q[0] = 1; q[1] = 5; q[2] = 6; q[3] = 1; q[4] = 2; q[5] = 1; q[6] = 1; q[7] = 15; }
             Hr(F<DBlend>(dev, 20)(dev, d, out blend)); own.Add(blend);
-            uint z; 
+            uint z; double ms;
+            // khởi động trước ~1,5 giây để card lên đủ xung, rồi mới dò
+            var wu = Stopwatch.StartNew(); while (wu.Elapsed.TotalSeconds < 1.5) { Burn(oAu); Draw(); Errors(out z); }
             // dò mức tải sao cho mỗi lệnh khoảng 20-40 ms: đủ nặng mà không làm Windows tưởng card treo
-            for (int k = 0; k < 12; k++) { var t = Stopwatch.StartNew(); Burn(oAu); Errors(out z); if (t.Elapsed.TotalMilliseconds > 20) break; itC *= 2; }
-            for (int k = 0; k < 8; k++) { var t = Stopwatch.StartNew(); Draw(); Errors(out z); if (t.Elapsed.TotalMilliseconds > 20) break; itR *= 2; }
+            for (int k = 0; k < 14; k++) { ms = Best(() => Burn(oAu)); if (ms > 20) break; itC *= 2; }
+            for (int k = 0; k < 10; k++) { ms = Best(Draw); if (ms > 20) break; itR *= 2; }
             Burn(oRu); Draw(); copy(ctx, rf, rt); Zero(); Errors(out z);
+        }
+        double Best(Action a) { double m = 1e9; uint z; for (int i = 0; i < 3; i++) { var t = Stopwatch.StartNew(); a(); Errors(out z); m = Math.Min(m, t.Elapsed.TotalMilliseconds); } return m; }
+        void CompareImage()
+        {
+            IntPtr* s = stackalloc IntPtr[2]; s[0] = rtS; s[1] = rfS; srvSet(ctx, 0, 2, s); Cs("CompareTex", W / 8, H / 8, IntPtr.Zero, resUav, IntPtr.Zero); s[0] = s[1] = IntPtr.Zero; srvSet(ctx, 0, 2, s);
         }
         void Burn(IntPtr u) { Cb(77, 0, itC, 0); Cs("Burn", TH / 256, 1, u, resUav, IntPtr.Zero); }
         void Draw()
@@ -309,22 +334,18 @@ namespace KiemDinh
         public Outcome Load(Ctx x, int sec, GpuSensor sen, Stress.CpuLoad cpu)
         {
             x.Set(0, "Chuẩn bị"); Setup();
-            var sw = Stopwatch.StartNew(); uint err = 0, bits; double doneC = 0, doneR = 0, tC = 0, tR = 0; var rC = new Stress.Rate(); var rR = new Stress.Rate(); long n = 0;
+            var sw = Stopwatch.StartNew(); uint err = 0, bits; double doneC = 0, doneR = 0, tC = 0, tR = 0; var rC = new Stress.Rate(); var rR = new Stress.Rate(); var rP = new Stress.Rate(); long n = 0;
             while (sw.Elapsed.TotalSeconds < sec && !x.Cancel && err == 0 && (cpu == null || cpu.Errors == 0))
             {
                 bool comp = ((int)(sw.Elapsed.TotalSeconds / 10)) % 2 == 0; double a = sw.Elapsed.TotalSeconds;
                 for (int i = 0; i < 4; i++)
                 {
                     if (comp) { Burn(oAu); Cs("Compare", TH / 256, 1, oAu, resUav, oRu); }
-                    else
-                    {
-                        Draw(); IntPtr* s = stackalloc IntPtr[2]; s[0] = rtS; s[1] = rfS; srvSet(ctx, 0, 2, s);
-                        Cs("CompareTex", W / 8, H / 8, IntPtr.Zero, resUav, IntPtr.Zero);
-                        s[0] = s[1] = IntPtr.Zero; srvSet(ctx, 0, 2, s);
-                    }
+                    else { Draw(); CompareImage(); }
                     n++;
                     if (x.Inject == "gpu" && n == 40) { Cs("Poke", 1, 1, oAu, resUav, IntPtr.Zero); Cs("Compare", TH / 256, 1, oAu, resUav, oRu); }
                 }
+                if (cpu != null) rP.Add(sw.Elapsed.TotalSeconds, cpu.Work);
                 err = Errors(out bits); double dt = sw.Elapsed.TotalSeconds - a;
                 if (comp) { doneC += 4; tC += dt; rC.Add(tC, doneC); } else { doneR += 4; tR += dt; rR.Add(tR, doneR); }
                 x.Set(sw.Elapsed.TotalSeconds / sec, (comp ? "Đang tính toán" : "Đang dựng hình") + (cpu != null ? " cùng CPU" : "") + ", " + err + " lỗi" + Sep(sen));
@@ -332,7 +353,8 @@ namespace KiemDinh
             if (err > 0) return new Outcome(Lv.Fail, info.Name + ": dựng hình/tính toán sai " + err + " điểm. Card không ổn định, chơi game sẽ sọc hoặc văng.");
             if (x.Cancel) return null;
             int drop = Math.Max(rC.DropPct(), rR.DropPct());
-            var o = new Outcome(Lv.Pass, info.Name + ": " + Stress.Span(sec) + ", 0 lỗi, " + (sen == null ? "" : sen.MaxText) + (drop > 5 ? ", tốc độ giảm " + drop + "% khi nóng." : ", tốc độ ổn định."));
+            var o = new Outcome(Lv.Pass, info.Name + ": " + Stress.Span(sec) + ", 0 lỗi, " + (sen == null ? "" : sen.MaxText) + Stress.SpeedText(drop));
+            if (rP.DropPct() >= 50) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU tụt " + rP.DropPct() + "% tốc độ khi chạy cùng card", "Tản nhiệt hoặc nguồn không gánh nổi cả hai."));
             if (drop >= 25) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card tụt " + drop + "% tốc độ khi nóng", "Tản nhiệt kém hoặc nguồn không đủ. Cần vệ sinh, thay keo."));
             if (sen != null && sen.MaxTemp >= 87) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(sen.MaxTemp) + "°C", info.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
             return o;
@@ -346,8 +368,9 @@ namespace KiemDinh
         }
 
         // Chạy một kiểu test trên tất cả card trong máy rồi gộp kết quả
-        public static Outcome RunAll(Ctx x, int sec, string kind)
+        public static Outcome RunAll(Ctx x, int sec, string kind, string hidden)
         {
+            if (hidden != "") return new Outcome(Lv.None, "Chưa test được " + hidden + " vì card đang tắt hoặc thiếu driver. Bật lên, quét lại rồi chạy bài này.");
             var l = List(); if (l.Count == 0) return new Outcome(Lv.None, "Không thấy card đồ họa có driver. Cài driver rồi chạy lại.");
             var disc = l.Where(g => g.IsDiscrete).ToList(); var use = kind == "combo" ? (disc.Count > 0 ? disc : l).Take(1).ToList() : l;
             var txt = new List<string>(); var all = new Outcome(Lv.Pass, ""); double off = 0;
@@ -355,27 +378,28 @@ namespace KiemDinh
             foreach (var g in use)
             {
                 double share = use.Count == 1 ? 1 : disc.Count > 0 && disc.Count < use.Count ? (g.IsDiscrete ? 0.8 / disc.Count : 0.2 / (use.Count - disc.Count)) : 1.0 / use.Count;
-                var sub = new Ctx { Inject = x.Inject }; Outcome o = null; Stress.CpuLoad cpu = null;
+                var sub = new Ctx { Inject = x.Inject }; Outcome o = null; Stress.CpuLoad cpu = null; Stress.CpuClock clk = null;
                 using (var tick = new Timer(_ => { sub.Cancel = x.Cancel; x.Set(off + share * sub.Progress, (use.Count > 1 ? g.Name + ": " : "") + sub.Live); }, null, 0, 200))
-                using (var sen = new GpuSensor(g))
+                using (var sen = new GpuSensor(g, l.Count(z => z.Vendor == 0x10DE) == 1))
                 {
                     try
                     {
                         using (var d = new Gpu(g))
                         {
-                            if (kind == "combo") { cpu = new Stress.CpuLoad(); cpu.Start(""); }
+                            if (kind == "combo") { cpu = new Stress.CpuLoad(); cpu.Start(""); clk = new Stress.CpuClock(); }
                             o = kind == "vram" ? d.Vram(sub, (int)(sec * share), sen) : d.Load(sub, (int)(sec * share), sen, cpu);
                         }
                     }
                     catch (GpuDead e) { o = new Outcome(Lv.Fail, g.Name + ": card bị treo giữa chừng (" + e.Message + ")."); }
                     catch (Exception e) { o = new Outcome(Lv.None, g.Name + ": không test được, " + e.Message + "."); }
-                    finally { if (cpu != null) cpu.Stop(); }
+                    finally { if (cpu != null) { cpu.Stop(); clk.Dispose(); if (o != null && o.Status == Lv.Pass) clk.AddTo(o); } }
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
                 if (o == null) return null;
                 txt.Add(o.Detail); all.Extra.AddRange(o.Extra);
                 if (o.Status == Lv.Fail) all.Status = Lv.Fail;
                 else if (o.Status == Lv.None && all.Status != Lv.Fail && (g.IsDiscrete || disc.Count == 0)) all.Status = Lv.None;
+                else if (o.Status == Lv.None) all.Extra.Add(new Finding(Lv.Info, "Card tích hợp", "Chưa test được card tích hợp", o.Detail));
                 off += share;
             }
             all.Detail = string.Join(" ", txt.ToArray()); return all;
