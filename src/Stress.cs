@@ -106,7 +106,7 @@ namespace KiemDinh
             public void AddTo(Outcome o, bool judge = true)
             {
                 double p = Late(); if (p < 0) return; o.Detail += " CPU chạy ở " + Math.Round(p) + "% xung gốc.";
-                if (p < 70 && judge) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU bị ghìm còn " + Math.Round(p) + "% xung gốc", "Quá nóng, hoặc sạc không đủ công suất. Vệ sinh, thay keo, thử sạc đúng loại."));
+                if (p < 70 && judge) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU bị ghìm còn " + Math.Round(p) + "% xung gốc", "Quá nóng, hoặc sạc không đủ công suất. Nên vệ sinh, thay keo."));
             }
         }
 

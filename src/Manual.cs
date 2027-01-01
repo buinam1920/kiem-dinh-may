@@ -119,13 +119,14 @@ namespace KiemDinh
             l = new StackPanel(); l.Children.Add(T("Micro", 17, null, true, 0, 8)); var mm = T("Bấm rồi nói vài câu trong 4 giây, app sẽ phát lại.", 15, Mut, false, 0, 8); l.Children.Add(mm); Button rec = null;
             rec = Bt("Thu âm 4 giây", async () =>
             {
-                string f = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kdm" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".wav"); rec.IsEnabled = false; if (sp != null) sp.Stop();
+                string f = System.IO.Path.Combine(Util.ReportsDir(), "kdm" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".wav"); rec.IsEnabled = false; if (sp != null) sp.Stop();
                 try
                 {
                     Func<string, int> mci = c => Native.mciSendString(c, null, 0, IntPtr.Zero); mci("close kdmic"); int r = mci("open new type waveaudio alias kdmic"); if (r == 0) { mci("set kdmic format tag pcm bitspersample 16 channels 1 samplespersec 44100 bytespersec 88200 alignment 2"); r = mci("record kdmic"); }
                     if (r != 0) { mci("close kdmic"); mm.Text = "Không thu được. Máy không có micro, hoặc Windows đang chặn micro (Settings, Privacy, Microphone)."; return; }
                     for (int i = 4; i > 0; i--) { mm.Text = "Đang thu, hãy nói... " + i; await Task.Delay(1000); if (left) return; }
-                    mci("stop kdmic"); mci("save kdmic \"" + f + "\""); mci("close kdmic"); var b = File.ReadAllBytes(f); int peak = 0; bool b8 = BitConverter.ToInt16(b, 34) == 8;
+                    mci("stop kdmic"); mci("save kdmic \"" + f + "\""); if (!File.Exists(f)) { f = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.IO.Path.GetFileName(f)); mci("save kdmic \"" + f + "\""); }      // thư mục USB có đường dẫn quá dài thì Windows không lưu được; file bị xóa ngay sau khi đọc
+                    mci("close kdmic"); var b = File.ReadAllBytes(f); int peak = 0; bool b8 = BitConverter.ToInt16(b, 34) == 8;
                     if (b8) for (int i = 60; i < b.Length; i++) peak = Math.Max(peak, Math.Abs(b[i] - 128) * 256); else for (int i = 60; i + 1 < b.Length; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(b, i)));
                     if (peak < (b8 ? 600 : 250)) mm.Text = "Hầu như không có tiếng. Micro hỏng, bị tắt hoặc bị Windows chặn."; else { recorded = true; mm.Text = "Thu được tiếng, mức " + Math.Min(100, peak * 100 / 20000) + "%. Đang phát lại."; sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); }
                 }

@@ -159,8 +159,9 @@ namespace KiemDinh
             bool newGpu = gpu(old) != gpu(s), newDisk = disk(old) != disk(s);
             // Quét lại chỉ được thêm, không được xóa hay hạ mức điều đã thấy. Ngoại lệ: máy công ty đã gỡ (lần này hỏi được thật),
             // và card lỗi 43 mà chính nó đã chạy lại (có khi chỉ do driver; các bài test card sẽ quyết định)
+            Func<Finding, string> same = z => System.IO.Path.GetFileName(z.Dev).Replace("dang-test-", "").Replace("sap-may-", "");      // cùng một lần sập, trước và sau khi đổi tên file
             foreach (var o in old.Carry.Where(z => !z.Soft || s.Serial == ""))
-            { int at = s.Carry.FindIndex(z => z.Dev == o.Dev); if (at < 0) s.Carry.Add(o); else if (!o.Soft) s.Carry[at] = o; }
+            { int at = s.Carry.FindIndex(z => same(z) == same(o)); if (at < 0) s.Carry.Add(o); else if (!o.Soft && s.Carry[at].Soft) s.Carry[at] = o; }
             if (s.Serial == "") s.Serial = old.Serial;
             if (!s.KindSure && (old.HasBat || !s.HasBat)) { s.IsLaptop = old.IsLaptop; s.IsDesktop = old.IsDesktop; s.KindSure = old.KindSure; }
             Func<string, string> num = z => System.Text.RegularExpressions.Regex.Replace(z, @"\d+([.,]\d+)?", "#"); Func<Finding, string> key = z => z.Cat == "Lịch sử lỗi" ? num(z.Title) : z.Title;
@@ -170,7 +171,7 @@ namespace KiemDinh
                 int at = s.ScanFindings.FindIndex(z => key(z) == key(q)); if (at < 0) s.ScanFindings.Add(q); else if (s.ScanFindings[at].Level < q.Level) s.ScanFindings[at] = q;
             }
             if (s.ScanFindings.Any(z => z.Cat == "Lịch sử lỗi" && (z.Level == Lv.Fail || z.Level == Lv.Warn))) s.ScanFindings.RemoveAll(z => z.Cat == "Lịch sử lỗi" && z.Level == Lv.Pass);
-            foreach (var g in old.Gpus.Where(q => q.IsDiscrete && !s.Gpus.Any(w => w.Name == q.Name) && !s.ScanFindings.Any(z => z.Title.EndsWith("biến mất giữa chừng: " + q.Name))))
+            foreach (var g in old.Gpus.Where(q => q.IsDiscrete && s.Gpus.Count(w => w.Name == q.Name) < old.Gpus.Count(w => w.Name == q.Name) && !s.ScanFindings.Any(z => z.Title.EndsWith("biến mất giữa chừng: " + q.Name))))
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + g.Name, "Lần quét trước có, lần này không thấy. Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.") { Keep = true });
             Func<Session, string> cfg = z => string.Join("|", z.Specs.Where(r => r.K != "Màn hình chính" && r.K != "Pin" && r.K != "Công suất card tối đa").Select(r => r.K + r.V).ToArray()); bool newCfg = cfg(old) != cfg(s);
             for (int i = 0; i < s.Checks.Count; i++)
@@ -188,11 +189,11 @@ namespace KiemDinh
                     c.Extra = n.Extra;      // lần này không đọc được: giữ kết quả cũ nhưng thêm cảnh báo mới
                 }
                 if (newGpu && (c.Key == "vram" || c.Key == "gpu" || c.Key == "combo") || newDisk && c.Key == "disk")
-                { if (c.Shown == Lv.Fail && c.Past == "") c.Past = c.Detail; c.Extra = c.Aged().Where(z => !s.ScanFindings.Any(y => z.Title.StartsWith(y.Title))).ToList(); c.Status = Lv.None; c.Detail = ""; }
+                { if (c.Shown == Lv.Fail && c.Past == "") c.Past = c.Detail; c.Extra = c.Aged().Where(z => !s.ScanFindings.Any(y => z.Title.StartsWith(y.Title))).ToList(); c.Status = Lv.None; c.Detail = c.Hint = ""; }
                 s.Checks[i] = c;
             }
             // ổ trong máy mất kết nối giữa chừng (đếm cả số ổ cùng tên). Không đọc được ổ nào thì là Windows không trả lời, không phải mất ổ
-            Func<Session, List<string>> inner = z => z.Disks.Where(d => !d.External).Select(d => d.Model).ToList(); var had = inner(old); var now = inner(s);
+            Func<Session, List<string>> inner = z => z.Disks.Where(d => !d.External).Select(d => d.Model).ToList(); var had = old.Inner ?? inner(old); var now = inner(s); s.Inner = now.Count > 0 ? now : had;
             if (now.Count > 0 && now.Count < had.Count) foreach (var m in had.GroupBy(z => z).Where(z => now.Count(y => y == z.Key) < z.Count()).Select(z => "Ổ cứng biến mất giữa chừng: " + z.Key))
                 if (!s.ScanFindings.Any(z => z.Title == m)) s.ScanFindings.Add(new Finding(Lv.Warn, "Ổ cứng", m, "Lần quét trước có, lần này không thấy. Ổ, cáp hoặc khe cắm có thể sắp hỏng.") { Keep = true });
             if (s.Desk) s.Specs.RemoveAll(r => r.K == "Pin");      // số liệu của bộ lưu điện
@@ -238,6 +239,11 @@ namespace KiemDinh
             {
                 var k = new StackPanel(); k.Children.Add(T("Tự kiểm pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu.", 15, Mut, false, 3, 10)); Action<Lv, string> set = (lv, h) => { SetBattery(lv, h); Go(0); };
                 k.Children.Add(Wr(Bt("Pin ổn", () => set(Lv.Pass, "Pin ổn")), Bt("Tụt nhanh", () => set(Lv.Warn, "Pin yếu, tụt nhanh")), Bt("Laptop mất pin", () => set(Lv.Warn, "Laptop không có pin")))); if (!S.KindSure || S.Desk) ((WrapPanel)k.Children[2]).Children.Add(Wr(Bt("Máy bàn, không có pin", () => set(Lv.NA, "Máy bàn, không có pin")))); p.Children.Add(Box(k));
+            }
+            if (bt.Done && bt.Choice == "" && S.HasBat && S.Swell != 2)      // pin thay hay khai như mới: dùng thử vẫn hơn số liệu
+            {
+                const string bad5 = "Pin tụt nhanh khi dùng thử"; bool on = bt.Extra.Any(z => z.Title == bad5); var k = new StackPanel(); k.Children.Add(T("Dùng thử pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu, dù số liệu ở trên vẫn đẹp.", 15, Mut, false, 3, 10));
+                k.Children.Add(Wr(Bt(on ? "Bỏ ghi nhận pin tụt nhanh" : "Pin tụt nhanh", () => { if (on) bt.Extra.RemoveAll(z => z.Title == bad5); else bt.Extra.Add(new Finding(Lv.Warn, "Pin", bad5, "Người dùng tự xem. Nên tính tiền thay pin khi trả giá.")); SaveQuiet(); Go(0); }))); p.Children.Add(Box(k));
             }
             if (sm.Status == Lv.None && Util.IsAdmin() || sm.Choice != "")
             {

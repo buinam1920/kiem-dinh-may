@@ -84,7 +84,7 @@ namespace KiemDinh
 
         static void Ram(Session s)
         {
-            var d = Q("SELECT * FROM Win32_PhysicalMemory");
+            var d = Q("SELECT * FROM Win32_PhysicalMemory").Where(a => N(a, "Capacity") >= 256 << 20 && (int)N(a, "SMBIOSMemoryType") != 11).ToList();      // vài máy văn phòng khai cả chip BIOS như một thanh RAM
             int slots = (int)Q("SELECT MemoryDevices FROM Win32_PhysicalMemoryArray").Sum(a => N(a, "MemoryDevices"));
             slots = Math.Max(slots, d.Count);
             double total = d.Sum(a => N(a, "Capacity"));
@@ -206,9 +206,9 @@ namespace KiemDinh
         public static Lv Reliability(DiskInfo d, object we, object re, object wr, double hours)
         {
             Func<object, double> n = v => v == null ? 0 : Convert.ToDouble(v); bool hdd = d.Media == 3; double wear = n(we), err = n(re) + n(wr);
-            if (err == 0 && (re == null || !hdd && we == null)) return Lv.None;
+            if (err == 0 && wear < 80 && (re == null || !hdd && we == null)) return Lv.None;
             d.Worn = wear >= 80; d.SmartOk = true; d.NoWear = !hdd && err == 0 && wear == 0 && d.Bus != 17;
-            d.SmartText = (hdd ? "" : wear > 0 || d.Bus == 17 && we != null ? "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, " : "không rõ tuổi thọ, ") + (hours > 0 ? "chạy " + hours + " giờ, " : "") + err + " lỗi đọc ghi không sửa được.";
+            d.SmartText = (hdd ? "" : wear > 0 || d.Bus == 17 && we != null ? "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, " : "không rõ tuổi thọ, ") + (hours > 0 ? "chạy " + hours + " giờ, " : "") + (err == 0 && re == null ? "không rõ số lỗi đọc." : err + " lỗi đọc ghi không sửa được.");
             return err > 0 ? Lv.Fail : d.NoWear || wear >= 80 ? Lv.Warn : Lv.Pass;
         }
 
@@ -354,7 +354,7 @@ namespace KiemDinh
                 var hw = d["HardwareID"] as string[]; if (hw == null || !hw.Any(h => h.Contains("&CC_03"))) continue;
                 string id = S(d, "DeviceID"), n = S(d, "Name"); int c = (int)N(d, "ConfigManagerErrorCode"); var part = id.Split('\\'); if (part.Length < 2 || part[1].Length < 17) continue; if (c == 45) continue; seen.Add(part[1].Substring(0, 17));      // mã 45: không còn cắm trong máy
                 bool nv = id.Contains("VEN_10DE"), amd = id.Contains("VEN_1002"); if (!nv && !amd && !id.Contains("VEN_8086")) continue; bool arc = Arc(id); if (n == "") n = (nv ? "NVIDIA" : amd ? "AMD" : "Intel") + " chưa rõ tên";      // thiếu driver thì Windows có thể không có tên
-                bool dead = c != 0 || n.Contains("Basic Display") || (nv || amd) && !ad.Any(a => a.Dev.Equals(part[1].Substring(0, 17), StringComparison.OrdinalIgnoreCase)); if (!dead) continue;
+                bool dead = c != 0 || n.Contains("Basic Display") || (nv || amd || arc) && !ad.Any(a => a.Dev.Equals(part[1].Substring(0, 17), StringComparison.OrdinalIgnoreCase)); if (!dead) continue;
                 string why = c == 22 ? "Card đang bị tắt trong Device Manager." : "Card chưa có driver hoặc driver lỗi" + (c == 0 ? "." : " (mã " + c + ").");
                 // có card rời đang chạy tốt thì card tích hợp không dùng được chỉ là chuyện nhỏ (Intel còn có thể khai thêm một thiết bị phụ)
                 bool minor = !nv && !arc && (amd ? disc && !Discrete(n) : disc || ad.Any(a => a.Vendor == 0x8086));
@@ -381,7 +381,7 @@ namespace KiemDinh
         }
         // card rời Intel Arc A/B, phân biệt bằng mã thiết bị vì tên "Arc" cũng dùng cho card tích hợp
         static bool Arc(string id) { return Regex.IsMatch(id, @"VEN_8086&DEV_(56[9ABC]|E2[012])", RegexOptions.IgnoreCase); }
-        static bool Discrete(string n) { return Regex.IsMatch(n, @"\b(RX|R[579]|HD|Pro W?X?\d+\w*|XT)\b", RegexOptions.IgnoreCase); }
+        static bool Discrete(string n) { return Regex.IsMatch(n, @"\b(RX(?! Vega (\d|1[01])\b)|R[579]|HD|Pro W?X?\d+\w*|XT)\b", RegexOptions.IgnoreCase); }
         static void Hide(Session s, string n, string why)
         { if (s.HiddenGpu == "") s.HiddenGpu = n; s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Chưa thể test card: " + n, why + " Yêu cầu người bán bật lên rồi bấm Quét lại.")); }
 

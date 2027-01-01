@@ -74,6 +74,7 @@ namespace KiemDinh
         public string Model = "PC", Serial = "";
         public bool IsLaptop, IsDesktop, Scanned;      // cả hai đều false: chưa biết loại máy
         public bool KindSure;   // loại máy do phần cứng khai, không phải do người dùng chọn
+        public List<string> Inner;      // ổ trong máy ở lần quét gần nhất đọc được danh sách
         public double RamAll, RamUse, RamStick;
         public bool HasBat;     // Windows có thấy pin (của laptop, hoặc của bộ lưu điện cắm vào máy bàn)
         public bool Desk { get { return IsDesktop && !IsLaptop; } }

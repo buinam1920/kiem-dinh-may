@@ -355,7 +355,7 @@ namespace KiemDinh
             if (x.Cancel) return null;
             int drop = Math.Max(rC.DropPct(), rR.DropPct());
             var o = new Outcome(Lv.Pass, info.Name + ": " + Stress.Span(sec) + ", 0 lỗi, " + (sen == null ? "" : sen.MaxText) + Stress.SpeedText(drop));
-            if (rP.DropPct() >= 50) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU tụt " + rP.DropPct() + "% tốc độ khi chạy cùng card", "Tản nhiệt hoặc nguồn không gánh nổi cả hai."));
+            if (info.IsDiscrete && rP.DropPct() >= 50) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU tụt " + rP.DropPct() + "% tốc độ khi chạy cùng card", "Tản nhiệt hoặc nguồn không gánh nổi cả hai."));
             if (drop >= (info.IsDiscrete ? 25 : 50))      // card tích hợp chia chung công suất với CPU: tụt vừa phải là bình thường
                  o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card tụt " + drop + "% tốc độ khi nóng", "Tản nhiệt kém hoặc nguồn không đủ. Cần vệ sinh, thay keo."));
             if (sen != null && sen.MaxTemp >= 87) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(sen.MaxTemp) + "°C", info.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
@@ -374,7 +374,7 @@ namespace KiemDinh
         {
             string hidden = s.HiddenGpu;
             if (hidden != "") return new Outcome(Lv.None, "Chưa test được " + hidden + " vì card đang tắt hoặc thiếu driver. Bật lên, quét lại rồi chạy bài này.");
-            var l = List(); var gone = s.Gpus.FirstOrDefault(g => g.IsDiscrete && !l.Any(z => z.Name == g.Name));
+            var l = List(); var gone = s.Gpus.FirstOrDefault(g => g.IsDiscrete && l.Count(z => z.Name == g.Name) < s.Gpus.Count(z => z.Name == g.Name));
             if (gone != null) { var q = new Outcome(Lv.None, "Không còn thấy " + gone.Name + " như lúc quét. Bấm Quét lại ở trang Cấu hình."); q.Extra.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + gone.Name, "Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.")); return q; } if (l.Count == 0) return new Outcome(Lv.None, "Không thấy card đồ họa có driver. Cài driver rồi chạy lại.");
             var disc = l.Where(g => g.IsDiscrete).ToList(); var use = kind == "combo" ? (disc.Count > 0 ? disc : l).Take(1).ToList() : l;
             var txt = new List<string>(); var all = new Outcome(Lv.Pass, ""); double off = 0;
