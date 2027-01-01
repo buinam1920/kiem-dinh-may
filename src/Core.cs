@@ -43,7 +43,7 @@ namespace KiemDinh
         public int Index; public string Model = ""; public ulong Size; public int Bus; public int Media; public int Health = -1; public System.Management.ManagementObject Wmi;
         // không phải ổ trong máy: USB, thẻ nhớ, ổ ảo
         public bool External { get { return Bus == 7 || Bus == 12 || Bus == 14 || Bus == 15; } }
-        public bool SmartOk, NoWear; public Lv Result; public string SmartText = "";
+        public bool SmartOk, NoWear, Worn; public Lv Result; public string SmartText = "";
         public string BusName
         {
             get
@@ -59,7 +59,8 @@ namespace KiemDinh
         public DateTime Started = DateTime.Now;
         public string Title = "Máy chưa quét";
         public string Model = "PC", Serial = "";
-        public bool IsLaptop, Scanned;
+        public bool IsLaptop, IsDesktop, Scanned;      // cả hai đều false: chưa biết loại máy
+        public bool OwnOk, LogOk;      // lần quét này có thật sự hỏi được chủ quản, đọc được nhật ký không
         public List<Row> Specs = new List<Row>();
         public List<Row> Raw = new List<Row>();
         public List<DiskInfo> Disks = new List<DiskInfo>();

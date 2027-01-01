@@ -136,7 +136,7 @@ namespace KiemDinh
         }
         void Elevate()
         {
-            if (Steps[1].Keys.Any(k => S.C(k).Done) && MessageBox.Show("App sẽ mở lại từ đầu, các bài đã chạy phải làm lại (báo cáo cũ vẫn lưu). Tiếp tục?", "Kiểm Định Máy", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (S.Checks.Any(c => c.Done && (c.Key != "smart" && c.Key != "battery" || c.Choice != "")) && MessageBox.Show("App sẽ mở lại từ đầu, các mục đã làm phải làm lại (báo cáo cũ vẫn lưu). Tiếp tục?", "Kiểm Định Máy", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             try { if (S.Scanned) SaveQuiet(); Program.Unlock(); Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location) { UseShellExecute = true, Verb = "runas" }); S.Scanned = false; Close(); }
             catch { Program.Lock(0); MessageBox.Show("Chưa được cấp quyền Admin. Bạn vẫn có thể kiểm tra, trừ phần ổ cứng.", "Kiểm Định Máy"); }
         }
@@ -155,7 +155,15 @@ namespace KiemDinh
             Func<Session, string> gpu = z => string.Join("|", z.Gpus.Select(g => g.Name).ToArray()) + z.HiddenGpu, disk = z => string.Join("|", z.Disks.Where(d => !d.External).Select(d => d.Model + d.Size).ToArray());
             if (old.Dismissed != "") { if (s.HiddenSoft && s.HiddenGpu == old.Dismissed) s.Dismiss(); else s.Dismissed = ""; }
             bool newGpu = gpu(old) != gpu(s), newDisk = disk(old) != disk(s);
-            s.ScanFindings.AddRange(old.ScanFindings.Where(q => q.Keep));
+            // lỗi nặng không biến mất nhờ quét lại; cảnh báo chủ quản hay nhật ký chỉ gỡ khi lần này hỏi được thật
+            Func<string, string> key = z => System.Text.RegularExpressions.Regex.Replace(z, @"\d+", "#");
+            foreach (var q in old.ScanFindings.Where(q => q.Keep || q.Level == Lv.Fail || q.Own && !s.OwnOk || q.Level == Lv.Warn && q.Cat == "Lịch sử lỗi" && !s.LogOk))
+                {
+                    if (s.ScanFindings.Any(z => key(z.Title) == key(q.Title))) continue;
+                    // lỗi 43 có khi chỉ do driver: card đã chạy lại thì hạ xuống cảnh báo, các bài test card sẽ quyết định
+                    bool back = q.Level == Lv.Fail && q.Cat == "Card đồ họa" && s.HiddenGpu == "" && s.Gpus.Any(g => g.IsDiscrete);
+                    s.ScanFindings.Add(back ? new Finding(Lv.Warn, q.Cat, q.Title.Replace("Card đồ họa báo", "Card từng báo"), "Lần quét sau card đã hoạt động lại. Nên chạy tải mức Kỹ.") { Keep = true } : q);
+                }
             foreach (var g in old.Gpus.Where(q => q.IsDiscrete && !s.Gpus.Any(w => w.Name == q.Name)))
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + g.Name, "Lần quét trước có, lần này không thấy. Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.") { Keep = true });
             Func<Session, string> cfg = z => string.Join("|", z.Specs.Where(r => r.K != "Màn hình chính" && r.K != "Pin" && r.K != "Công suất card tối đa").Select(r => r.K + r.V).ToArray()); bool newCfg = cfg(old) != cfg(s);
@@ -182,8 +190,8 @@ namespace KiemDinh
             var v = S.Judge(); var p = Page(S.Title, ""); var bad = S.Carry.Concat(S.ScanFindings).ToList(); var sm = S.C("smart");
             var bt = S.C("battery"); foreach (var c in new[] { sm, bt }) { if (c.Past != "") bad.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần quét trước", c.Past)); if (c.Head != "") bad.Add(new Finding(c.Status == Lv.None ? Lv.Info : c.Status, c.Name, c.Head, c.Detail)); bad.AddRange(c.Extra); }
             int f = bad.Count(q => q.Level == Lv.Fail), w = bad.Count(q => q.Level == Lv.Warn); var l = new StackPanel();
-            bool own = bad.Any(q => q.Own), gap = sm.Status == Lv.None || bt.Status == Lv.None || new[] { "CPU", "RAM", "Card", "Ổ" }.Any(k => !S.Specs.Any(r => r.K.StartsWith(k))); l.Children.Add(T(f > 0 ? "Có " + f + " lỗi nặng, không nên mua" : own ? "Chưa được trả tiền: cần xác minh chủ máy" : w > 0 ? "Có " + w + " điểm cần chú ý" : gap ? "Chưa thấy lỗi, nhưng còn mục chưa đọc được" : "Quét nhanh chưa thấy lỗi", 19, f > 0 || own ? Red : w > 0 ? Amb : gap ? Blue : Grn, true, 0, 4));
-            foreach (var q in bad.OrderByDescending(q => q.Level == Lv.Pass ? 0 : q.Level == Lv.Info ? 1 : (int)q.Level + 2)) l.Children.Add(FindingRow(q.Level, q.Title, q.Detail)); p.Children.Add(Box(l));
+            bool own = bad.Any(q => q.Own), gap; var less = new[] { "CPU", "RAM", "Card|card đồ họa", "Ổ|ổ cứng" }.Where(k => !S.Specs.Any(r => r.K.StartsWith(k.Split('|')[0]))).Select(k => k.Split('|').Last()).ToArray(); gap = sm.Status == Lv.None || bt.Status == Lv.None || less.Length > 0; l.Children.Add(T(f > 0 ? "Có " + f + " lỗi nặng, không nên mua" : own ? "Chưa được trả tiền: cần xác minh chủ máy" : w > 0 ? "Có " + w + " điểm cần chú ý" : gap ? "Chưa thấy lỗi, nhưng còn mục chưa đọc được" : "Quét nhanh chưa thấy lỗi", 19, f > 0 || own ? Red : w > 0 ? Amb : gap ? Blue : Grn, true, 0, 4));
+            foreach (var q in bad.OrderByDescending(q => q.Level == Lv.Pass || q.Level == Lv.NA ? 0 : q.Level == Lv.Info ? 1 : (int)q.Level + 2)) l.Children.Add(FindingRow(q.Level, q.Title, q.Detail)); p.Children.Add(Box(l));
             if (sm.Status == Lv.None && !Util.IsAdmin()) { var e = Hz(Bt("Mở lại bằng quyền Admin để đọc ổ cứng", Elevate)); e.Margin = new Thickness(0, 12, 0, 0); p.Children.Add(e); }
             if (S.Carry.Count > 0) { var e = Hz(Bt("Lần đó do tôi tự tắt máy, bỏ qua", () => { Util.CrashForget(S.Serial); S.Carry.Clear(); Go(0); })); e.Margin = new Thickness(0, 12, 0, 0); p.Children.Add(e); }
             var act = Wr(Bt("Quét lại", async () => { await ScanNow(); Go(0); })); act.Margin = new Thickness(0, 12, 0, 0);
@@ -195,10 +203,11 @@ namespace KiemDinh
             }
             if (sm.Status == Lv.None && Util.IsAdmin() || sm.Choice != "")
             {
-                var k = new StackPanel(); k.Children.Add(T("Tự kiểm ổ cứng", 16, null, true)); k.Children.Add(T("Mở CrystalDiskInfo nếu có sẵn trên USB rồi xem đủ từng ổ: " + string.Join("; ", S.Disks.Where(d => !d.External).Select(d => d.Model).ToArray()) + ". Chữ Good màu xanh là tốt, Caution hoặc Bad là lỗi.", 15, Mut, false, 3, 10));
+                var k = new StackPanel(); k.Children.Add(T("Tự kiểm ổ cứng", 16, null, true)); k.Children.Add(T("Mở CrystalDiskInfo nếu có sẵn trên USB rồi xem đủ từng ổ trong máy" + string.Concat(S.Disks.Where(d => !d.External).Select(d => "; " + d.Model).ToArray()) + ". Chữ Good màu xanh là tốt, Caution hoặc Bad là lỗi.", 15, Mut, false, 3, 10));
                 k.Children.Add(Wr(Bt("Mọi ổ đều Good", () => { sm.Choice = "Mọi ổ đều Good"; sm.Status = Lv.Pass; sm.Head = "Ổ cứng khỏe"; sm.Detail = "Người dùng xem bằng CrystalDiskInfo."; Go(0); }), Bt("Caution hoặc Bad", () => { sm.Choice = "Caution hoặc Bad"; sm.Status = Lv.Fail; sm.Head = "Ổ cứng có lỗi"; sm.Detail = "Người dùng xem bằng CrystalDiskInfo."; Go(0); }), Bt("Không xem được", () => { sm.Choice = "Không xem được"; sm.Status = Lv.Warn; sm.Head = "Chưa xác minh được sức khỏe ổ cứng"; sm.Detail = "Tính sẵn tiền thay ổ khi trả giá."; Go(0); }))); p.Children.Add(Box(k)); Extras(p);
             }
             l = new StackPanel(); l.Children.Add(T("Cấu hình thật của máy", 17, null, true, 0, 6)); foreach (var r in S.Specs) l.Children.Add(Kv(r.K, r.V)); if (S.Specs.Count == 0) l.Children.Add(T("Windows trên máy này không cho đọc cấu hình.", 15, Amb)); p.Children.Add(Box(l));
+            if (less.Length > 0) { tried = () => false; lack = () => "App chưa đọc được: " + string.Join(", ", less) + ".\n\nBạn đã tự đối chiếu phần này với tin rao bằng cách khác chưa (Task Manager, tem máy)?"; }
             Judge(p, "match", "Cấu hình này có đúng như tin rao không?", "Đúng tin rao|p", "Khác chút ít|w", "Sai cấu hình|f");
         }
 

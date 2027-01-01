@@ -211,6 +211,7 @@ namespace KiemDinh
             if (l.Count == 0) return new Outcome(Lv.None, "Không thấy ổ cứng trong máy.");
             if (!Util.IsAdmin()) return new Outcome(Lv.None, "Cần mở app bằng quyền Admin để đọc thử ổ cứng.");
             var txt = new List<string>(); Lv worst = Lv.Pass; bool skipped = false;
+            foreach (var d in disks.Where(q => !q.External && q.Size == 0)) { skipped = true; txt.Add(d.Model + ": Windows không báo dung lượng, chưa đọc thử được."); }
             for (int k = 0; k < l.Count && !x.Cancel; k++)
             {
                 var d = l[k]; var r = new Reader { Disk = d, Sec = sec / (double)l.Count, Seed = k }; var th = new Thread(r.Run) { IsBackground = true }; th.Start(); double since = 0; long seen = -1; bool hung = false;

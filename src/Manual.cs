@@ -113,9 +113,9 @@ namespace KiemDinh
         }
         void PageAudio()
         {
-            var p = Page("Loa và micro", "Chỉnh âm lượng khoảng 50% trước khi bấm."); var l = new StackPanel(); var msg = T("", 15, Mut, false, 2); System.Media.SoundPlayer sp = null; bool left = false, played = false, recorded = false; Action<byte[]> play = b => { try { played = true; if (sp != null) sp.Stop(); sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); msg.Text = "Đang phát. Không nghe gì thì kiểm tra âm lượng và loa đang chọn."; } catch (Exception e) { msg.Text = "Không phát được: " + e.Message; } };
+            var p = Page("Loa và micro", "Chỉnh âm lượng khoảng 50% trước khi bấm."); var l = new StackPanel(); var msg = T("", 15, Mut, false, 2); System.Media.SoundPlayer sp = null; bool left = false, okL = false, okR = false, recorded = false; Action<byte[], int> play = (b, side) => { try { if (sp != null) sp.Stop(); sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); if (side == 1) okL = true; if (side == 2) okR = true; msg.Text = "Đang phát. Không nghe gì thì kiểm tra âm lượng và loa đang chọn."; } catch (Exception e) { msg.Text = "Không phát được: " + e.Message; } };
             Func<double, double> beep = t => Math.Sin(2 * Math.PI * 520 * t) * (t % 0.5 < 0.35 ? 1 : 0), none = t => 0; Func<double, double> sweep = t => Math.Sin(2 * Math.PI * 80 * 5 / Math.Log(100) * (Math.Exp(t / 5 * Math.Log(100)) - 1)); l.Children.Add(T("Loa", 17, null, true, 0, 8));
-            l.Children.Add(Wr(Bt("Loa trái", () => play(Wav(2, beep, none))), Bt("Loa phải", () => play(Wav(2, none, beep))), Bt("Từ trầm tới bổng (nghe rè)", () => play(Wav(5, sweep, sweep))))); l.Children.Add(msg); p.Children.Add(Box(l));
+            l.Children.Add(Wr(Bt("Loa trái", () => play(Wav(2, beep, none), 1)), Bt("Loa phải", () => play(Wav(2, none, beep), 2)), Bt("Từ trầm tới bổng (nghe rè)", () => play(Wav(5, sweep, sweep), 0)))); l.Children.Add(msg); p.Children.Add(Box(l));
             l = new StackPanel(); l.Children.Add(T("Micro", 17, null, true, 0, 8)); var mm = T("Bấm rồi nói vài câu trong 4 giây, app sẽ phát lại.", 15, Mut, false, 0, 8); l.Children.Add(mm); Button rec = null;
             rec = Bt("Thu âm 4 giây", async () =>
             {
@@ -130,7 +130,7 @@ namespace KiemDinh
                     if (peak < (b8 ? 600 : 250)) mm.Text = "Hầu như không có tiếng. Micro hỏng, bị tắt hoặc bị Windows chặn."; else { recorded = true; mm.Text = "Thu được tiếng, mức " + Math.Min(100, peak * 100 / 20000) + "%. Đang phát lại."; sp = new System.Media.SoundPlayer(new MemoryStream(b)); sp.Play(); }
                 }
                 catch (Exception e) { mm.Text = "Không thu được: " + e.Message; } finally { rec.IsEnabled = true; try { File.Delete(f); } catch { } }
-            }); l.Children.Add(Hz(rec)); p.Children.Add(Box(l)); tried = () => played && recorded; leave = () => { left = true; if (sp != null) sp.Stop(); Native.mciSendString("close kdmic", null, 0, IntPtr.Zero); };
+            }); l.Children.Add(Hz(rec)); p.Children.Add(Box(l)); tried = () => okL && okR && recorded; leave = () => { left = true; if (sp != null) sp.Stop(); Native.mciSendString("close kdmic", null, 0, IntPtr.Zero); };
             Judge(p, "audio", "Loa và micro thế nào?", "Tốt|p", "Loa hơi rè, mic nhỏ|w", "Mất loa hoặc mic, cần sửa|w", "Máy không có loa, mic|n");
         }
 
