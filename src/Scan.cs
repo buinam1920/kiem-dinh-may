@@ -179,7 +179,7 @@ namespace KiemDinh
                 else { d.SmartText = "ổ không trả lời sau 15 giây."; s.ScanFindings.Add(new Finding(Lv.Warn, "Ổ cứng", "Ổ cứng phản hồi bất thường: " + d.Model, "Hỏi sức khỏe ổ mà sau 15 giây không có trả lời. Chạy bài Đọc thử ổ cứng bằng quyền Admin để biết chắc.")); }
                 bool known = r != Lv.None; if (d.Health == 2) { r = Lv.Fail; known = true; } else if (d.Health == 1 && r != Lv.Fail) r = Lv.Warn;
                 if (d.Health == 1 || d.Health == 2) d.SmartText = "Windows báo ổ có vấn đề. " + d.SmartText;
-                if (r == Lv.Warn && !d.NoWear) worn = true; if (known) read++; if (r > worst) worst = r;
+                if (r == Lv.Warn && (!d.NoWear || d.Health == 1)) worn = true; if (known) read++; if (r > worst) worst = r;
                 notes.Add(d.Model + ": " + (d.SmartText == "" ? "không đọc được." : d.SmartText));
                 if (d.SmartText != "") s.Raw.Add(new Row("SMART " + d.Model, d.SmartText));
             }
@@ -298,11 +298,12 @@ namespace KiemDinh
             int re = hdd || v.ContainsKey(5) ? 5 : 0xC4, un = hdd || v.ContainsKey(0xC6) ? 0xC6 : 0xBB;      // nhiều SSD (như Kingston) báo lỗi ở mã C4 và BB thay cho 05 và C6
             ulong real = g(re) & 0xFFFFFFFF, pend = g(0xC5) & 0xFFFFFFFF, unc = g(un) & 0xFFFFFFFF;
             // dấu hiệu hỏng xét trước; không có dấu hiệu hỏng mà thiếu chỉ số chính thì không được kết luận tốt
-            bool bad = pend > 0 || unc > 0 || real > 0;
+            ulong fix = un != 0xBB && (hdd || code != 0) ? g(0xBB) & 0xFFFFFFFF : 0;      // BB đếm lỗi đã báo lên máy, có thể khác 0 dù C6 bằng 0
+            bool bad = pend > 0 || unc > 0 || real > 0 || fix > 0;
             if (!bad && (hdd ? !(v.ContainsKey(5) && v.ContainsKey(0xC5)) : !(v.ContainsKey(re) || v.ContainsKey(0xC5) || v.ContainsKey(un)) && (life < 0 || life > 20))) { d.SmartText = (life >= 0 ? "còn khoảng " + life + "% tuổi thọ, nhưng " : "") + "ổ không đưa đủ chỉ số để kết luận."; return Lv.None; }
             d.SmartOk = true; d.NoWear = !hdd && life < 0 && !bad; var tx = new List<string>();
             if (!hdd) tx.Add(life >= 0 ? "còn khoảng " + life + "% tuổi thọ" : "không rõ tuổi thọ"); if (v.ContainsKey(9)) tx.Add("chạy " + (g(9) & 0xFFFFFF) + " giờ");
-            if (v.ContainsKey(re)) tx.Add(real + " sector đã thay"); if (v.ContainsKey(0xC5)) tx.Add(pend + " sector chờ thay"); if (v.ContainsKey(un)) tx.Add(unc + " sector không đọc được");
+            if (v.ContainsKey(re)) tx.Add(real + " sector đã thay"); if (v.ContainsKey(0xC5)) tx.Add(pend + " sector chờ thay"); if (v.ContainsKey(un)) tx.Add(unc + " sector không đọc được"); if (fix > 0) tx.Add(fix + " lần đọc ghi lỗi không sửa được");
             d.SmartText = string.Join(", ", tx.ToArray()) + ".";
             d.Worn = life >= 0 && life <= 20; if (hdd && (pend > 0 || unc > 0 || real >= 50)) return Lv.Fail;
             return bad || d.NoWear || (life >= 0 && life <= 20) ? Lv.Warn : Lv.Pass;

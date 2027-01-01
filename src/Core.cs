@@ -34,7 +34,7 @@ namespace KiemDinh
         // mức hiển thị: đã từng lỗi thì không bao giờ hiện xanh
         public Lv Shown { get { return Past != "" || Extra.Any(f => f.Level == Lv.Fail) ? Lv.Fail : Status == Lv.Pass && Extra.Any(f => f.Level == Lv.Warn) ? Lv.Warn : Status; } }
         // pin: số liệu Windows đẹp nhưng có cảnh báo khác thì không được khẳng định "Pin tốt"
-        public string Title { get { return Shown == Lv.Warn ? Head.Replace("Pin tốt, còn", "Windows báo pin còn") : Head; } }
+        public string Title { get { return Shown == Lv.Warn ? Head.Replace("Pin tốt, còn", "Windows báo pin còn").Replace("Ổ cứng khỏe", "Các chỉ số khác của ổ bình thường") : Head; } }
         public bool Done { get { return Status != Lv.None; } }
         // cảnh báo đã đo được ở lần chạy trước: chạy lại không được làm nó biến mất
         public List<Finding> Aged()
@@ -173,6 +173,7 @@ namespace KiemDinh
                 v.Title = started ? "Chưa kiểm tra đủ" : (v.Warns > 0 ? "Quét nhanh: có điểm cần chú ý" : "Quét nhanh: chưa thấy lỗi");
                 v.Text = "Còn " + v.Missing.Count + " mục chưa kiểm tra" + (v.Warns > 0 ? ", và có " + v.Warns + " cảnh báo" : "") + ". Chưa nên trả tiền.";
                 if (!Util.IsAdmin() && v.Missing.All(c => c.Key == "smart" || c.Key == "disk")) v.Text += " Chỉ còn phần ổ cứng, cần quyền Admin. Người bán không cho thì coi như chưa biết ổ tốt hay hỏng, hãy tính sẵn tiền thay ổ.";
+                else if (Util.IsAdmin() && v.Missing.Count == 1 && v.Missing[0].Key == "disk" && v.Missing[0].Detail != "" && !v.Missing[0].Detail.StartsWith("Đã dừng")) v.Text += " Máy này không cho đọc thử ổ cứng, chạy lại thường cũng không khác. Hãy tính sẵn tiền thay ổ.";
             }
             else if (v.Warns > 0)
             {

@@ -165,6 +165,10 @@ namespace KiemDinh
             if (s.Serial == "") s.Serial = old.Serial;
             if (!s.KindSure && (old.HasBat || !s.HasBat)) { s.IsLaptop = old.IsLaptop; s.IsDesktop = old.IsDesktop; s.KindSure = old.KindSure; }
             Func<string, string> num = z => System.Text.RegularExpressions.Regex.Replace(z, @"\d+([.,]\d+)?", "#"); Func<Finding, string> key = z => z.Cat == "Lịch sử lỗi" ? num(z.Title) : z.Title;
+            const string igpu = "Chưa test được card tích hợp "; Func<Session, string, int> cards = (z, n) => z.Gpus.Count(g => g.Name == n);
+            foreach (var n in old.Gpus.Where(g => !g.IsDiscrete && cards(s, g.Name) < cards(old, g.Name)).Select(g => g.Name).Distinct())
+                s.ScanFindings.Add(new Finding(Lv.Info, "Card tích hợp", igpu + n, "Lần quét trước có, lần này không thấy.") { Limit = true, Keep = true });
+            old.ScanFindings.RemoveAll(z => z.Title.StartsWith(igpu) && cards(s, z.Title.Substring(igpu.Length)) > 0);
             foreach (var o in old.ScanFindings.Where(z => z.Keep || z.Level == Lv.Fail || z.Level == Lv.Warn && (z.Own && !s.OwnOk || z.Cat == "Lịch sử lỗi" || z.Cat == "Ổ cứng")))
             {
                 var q = o; if (q.Dev != "" && s.Gpus.Any(g => g.Dev == q.Dev)) q = new Finding(Lv.Warn, q.Cat, q.Title.Replace("Card đồ họa báo", "Card từng báo"), "Lần quét sau chính card này đã hoạt động lại. Nên chạy tải mức Kỹ.") { Keep = true };
@@ -180,9 +184,10 @@ namespace KiemDinh
                 if (c.Key == "match" && newCfg) { n.Note = c.Note; continue; }      // cấu hình đổi: phải đối chiếu lại với tin rao
                 if (c.Key == "smart" || c.Key == "battery")
                 {
+                    bool good = c.Key == "smart" && c.Choice == "Mọi ổ đều Good" && !newDisk; if (good) n.Extra.RemoveAll(z => z.Title.StartsWith("Không rõ"));      // người dùng đã xem từng ổ
                     // cảnh báo ở lần trước cũng chỉ được thêm; riêng "không rõ" không phải bằng chứng xấu nên bỏ khi lần này đã đọc được
                     var was = c.Extra.Where(z => z.Level == Lv.Warn).ToList(); if (c.Status == Lv.Warn && c.Head != "") was.Add(new Finding(Lv.Warn, c.Name, c.Head, c.Detail));
-                    bool fresh = c.Key == "battery" && c.Status == Lv.NA ? !s.Desk : n.Done || !c.Done || c.Key == "smart" && newDisk;
+                    bool fresh = c.Key == "battery" && c.Status == Lv.NA ? !s.Desk : n.Done && !(good && n.Head.StartsWith("Không rõ")) || !c.Done || c.Key == "smart" && newDisk;
                     foreach (var z in was) if (!(n.Done && (z.Title.StartsWith("Không rõ") || z.Title.StartsWith("Chưa xác minh"))) && !(!fresh && z.Title == c.Head) && num(z.Title) != num(n.Head) && !n.Extra.Any(y => num(y.Title) == num(z.Title))) n.Extra.Add(z);
                     if (fresh)
                     { if (c.Past != "") n.Past = c.Past; else if (c.Shown == Lv.Fail && n.Status != Lv.Fail) n.Past = c.Head + ". " + c.Detail; continue; }
@@ -245,7 +250,7 @@ namespace KiemDinh
                 const string bad5 = "Pin tụt nhanh khi dùng thử"; bool on = bt.Extra.Any(z => z.Title == bad5); var k = new StackPanel(); k.Children.Add(T("Dùng thử pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu, dù số liệu ở trên vẫn đẹp.", 15, Mut, false, 3, 10));
                 k.Children.Add(Wr(Bt(on ? "Bỏ ghi nhận pin tụt nhanh" : "Pin tụt nhanh", () => { if (on) bt.Extra.RemoveAll(z => z.Title == bad5); else bt.Extra.Add(new Finding(Lv.Warn, "Pin", bad5, "Người dùng tự xem. Nên tính tiền thay pin khi trả giá.")); SaveQuiet(); Go(0); }))); p.Children.Add(Box(k));
             }
-            if (sm.Status == Lv.None && Util.IsAdmin() || sm.Choice != "")
+            if (sm.Status == Lv.None && Util.IsAdmin() || sm.Choice != "" || sm.Status == Lv.Warn && sm.Head.StartsWith("Không rõ"))
             {
                 var k = new StackPanel(); k.Children.Add(T("Tự kiểm ổ cứng", 16, null, true)); k.Children.Add(T("Mở CrystalDiskInfo nếu có sẵn trên USB rồi xem đủ từng ổ trong máy" + string.Concat(S.Disks.Where(d => !d.External).Select(d => "; " + d.Model).ToArray()) + ". Chữ Good màu xanh là tốt, Caution hoặc Bad là lỗi.", 15, Mut, false, 3, 10));
                 k.Children.Add(Wr(Bt("Mọi ổ đều Good", () => { sm.Choice = "Mọi ổ đều Good"; sm.Extra.RemoveAll(z => z.Title.StartsWith("Không rõ")); sm.Status = Lv.Pass; sm.Head = "Ổ cứng khỏe"; sm.Detail = "Người dùng xem bằng CrystalDiskInfo."; Go(0); }), Bt("Caution hoặc Bad", () => { sm.Choice = "Caution hoặc Bad"; sm.Status = Lv.Fail; sm.Head = "Ổ cứng có lỗi"; sm.Detail = "Người dùng xem bằng CrystalDiskInfo."; Go(0); }), Bt("Không xem được", () => { sm.Choice = "Không xem được"; sm.Status = Lv.Warn; sm.Head = "Chưa xác minh được sức khỏe ổ cứng"; sm.Detail = "Tính sẵn tiền thay ổ khi trả giá."; Go(0); }))); p.Children.Add(Box(k)); Extras(p);

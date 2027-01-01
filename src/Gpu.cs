@@ -396,6 +396,9 @@ namespace KiemDinh
             var l = List(); var gone = s.Gpus.FirstOrDefault(g => g.IsDiscrete && l.Count(z => z.Name == g.Name) < s.Gpus.Count(z => z.Name == g.Name));
             if (gone != null) { var q = new Outcome(Lv.None, "Không còn thấy " + gone.Name + " như lúc quét. Bấm Quét lại ở trang Cấu hình."); q.Extra.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + gone.Name, "Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.")); return q; } if (l.Count == 0) return new Outcome(Lv.None, "Không thấy card đồ họa có driver. Cài driver rồi chạy lại.");
             var disc = l.Where(g => g.IsDiscrete).ToList(); var use = kind == "combo" ? (disc.Count > 0 ? disc : l).Take(1).ToList() : l;
+            // card rời vừa bật lên: các bài đã chạy trước đó chưa kiểm nó, nên phải quét lại để làm lại từ đầu
+            var extra = l.FirstOrDefault(g => g.IsDiscrete && l.Count(z => z.Name == g.Name) > s.Gpus.Count(z => z.Name == g.Name));
+            if (extra != null) return new Outcome(Lv.None, "Vừa thấy thêm " + extra.Name + ", lúc quét chưa có. Bấm Quét lại ở trang Cấu hình rồi chạy lại.");
             var txt = new List<string>(); var all = new Outcome(Lv.Pass, ""); double off = 0;
             if (kind != "combo") foreach (var n in s.Gpus.Where(g => !g.IsDiscrete).GroupBy(g => g.Name).Where(g => l.Count(z => z.Name == g.Key) < g.Count()).Select(g => g.Key))
                 all.Extra.Add(new Finding(Lv.Info, "Card tích hợp", "Chưa test được card tích hợp " + n, "Lúc quét có, lúc chạy bài này không còn thấy.") { Limit = true });
@@ -403,7 +406,7 @@ namespace KiemDinh
             foreach (var g in use)
             {
                 double share = use.Count == 1 ? 1 : disc.Count > 0 && disc.Count < use.Count ? (g.IsDiscrete ? 0.8 / disc.Count : 0.2 / (use.Count - disc.Count)) : 1.0 / use.Count;
-                var sub = new Ctx { Inject = x.Inject }; Outcome o = null; Stress.CpuLoad cpu = null; Stress.CpuClock clk = null;
+                double hot = -1; var sub = new Ctx { Inject = x.Inject }; Outcome o = null; Stress.CpuLoad cpu = null; Stress.CpuClock clk = null;
                 using (var tick = new Timer(_ => { sub.Cancel = x.Cancel; x.Set(off + share * sub.Progress, (use.Count > 1 ? g.Name + ": " : "") + sub.Live); }, null, 0, 200))
                 using (var sen = new GpuSensor(g, l.Count(z => z.Vendor == 0x10DE) == 1))
                 {
@@ -417,10 +420,15 @@ namespace KiemDinh
                     }
                     catch (GpuDead e) { o = new Outcome(Lv.Fail, g.Name + ": card bị treo giữa chừng (" + e.Message + ")."); }
                     catch (Exception e) { o = new Outcome(Lv.None, g.Name + ": không test được, " + e.Message + "."); }
-                    finally { if (cpu != null) { cpu.Stop(); if (clk != null) clk.Dispose(); if (clk != null && o != null && o.Status == Lv.Pass) clk.AddTo(o, g.IsDiscrete); } }
+                    finally { hot = sen.MaxTemp; if (cpu != null) { cpu.Stop(); if (clk != null) clk.Dispose(); if (clk != null && o != null && o.Status == Lv.Pass) clk.AddTo(o, g.IsDiscrete); } }
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
-                if (o == null) { if (all.Status != Lv.Fail) return null; break; }      // bấm Dừng không được xóa lỗi đã thấy
+                if (o == null)      // bấm Dừng không được xóa lỗi và nhiệt độ đã thấy
+                {
+                    if (hot >= 87) all.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(hot) + "°C", g.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
+                    if (all.Status != Lv.Fail) { all.Status = Lv.None; txt.Insert(0, "Đã dừng giữa chừng."); }
+                    break;
+                }
                 txt.Add(o.Detail); all.Extra.AddRange(o.Extra);
                 if (o.Status == Lv.Fail) all.Status = Lv.Fail;
                 else if (o.Status == Lv.None && all.Status != Lv.Fail && (g.IsDiscrete || disc.Count == 0)) all.Status = Lv.None;
