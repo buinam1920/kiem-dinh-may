@@ -1,0 +1,253 @@
+// Giao diện: cột bước bên trái, nội dung bên phải, nút đi tiếp ở dưới.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+
+namespace KiemDinh
+{
+    public partial class MainWindow : Window
+    {
+        public static Brush B(string c) { var b = (Brush)new BrushConverter().ConvertFromString(c); b.Freeze(); return b; }
+        static readonly Brush Ink = B("#17212B"), Mut = B("#52606D"), Blue = B("#0B5CAD"), Line = B("#D5DCE3"), Red = B("#B91C1C"), Amb = B("#A84D08"), Grn = B("#15803D"), Wht = Brushes.White, Bg = B("#F3F5F7");
+        static Brush Col(Lv l) { return l == Lv.Fail ? Red : l == Lv.Warn ? Amb : l == Lv.Pass ? Grn : l == Lv.Info ? Blue : Mut; }
+
+        class Step { public string Id, Name; public string[] Keys; public Step(string i, string n, params string[] k) { Id = i; Name = n; Keys = k; } }
+        static readonly Step[] Steps = {
+            new Step("scan", "Cấu hình", "match", "smart"), new Step("stress", "Chạy tải", "disk", "ram", "cpu", "vram", "gpu", "combo"),
+            new Step("screen", "Màn hình", "screen"), new Step("keys", "Bàn phím", "keys"), new Step("touch", "Chuột, touchpad", "touch"), new Step("audio", "Loa, micro", "audio"),
+            new Step("cam", "Webcam", "cam"), new Step("ports", "Cổng, sạc, mạng", "ports"), new Step("body", "Ngoại hình", "body"), new Step("done", "Kết luận") };
+
+        Session S = new Session(); int cur = -1; bool busy; Ctx run; Action leave;
+        readonly ResourceDictionary rd; readonly StackPanel nav = new StackPanel { Margin = new Thickness(12, 8, 12, 8) }; readonly ScrollViewer scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        readonly DockPanel foot = new DockPanel { LastChildFill = false }; readonly Border side, footBox;
+
+        public MainWindow(string page)
+        {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Style.xaml")) rd = (ResourceDictionary)XamlReader.Load(s);
+            Title = "Kiểm Định Máy"; FontFamily = new FontFamily("Segoe UI"); FontSize = 15; Foreground = Ink; Background = Bg; UseLayoutRounding = true;
+            Width = Math.Min(1120, SystemParameters.WorkArea.Width); Height = Math.Min(760, SystemParameters.WorkArea.Height); MinWidth = 800; MinHeight = 520; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            side = new Border { Width = 232, Background = Wht, BorderBrush = Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = nav, Focusable = false } };
+            Grid.SetRowSpan(side, 2); g.Children.Add(side); Grid.SetColumn(scroll, 1); g.Children.Add(scroll);
+            footBox = new Border { Background = Wht, BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(28, 12, 18, 12), Child = foot };
+            Grid.SetColumn(footBox, 1); Grid.SetRow(footBox, 1); g.Children.Add(footBox); Content = g;
+            Closing += (s, e) =>
+            {
+                if (busy && MessageBox.Show("Đang kiểm tra dở. Thoát luôn?", "Kiểm Định Máy", MessageBoxButton.YesNo) != MessageBoxResult.Yes) { e.Cancel = true; return; }
+                if (run != null) run.Cancel = true; if (leave != null) leave(); if (S.Scanned) SaveQuiet(); Util.JournalEnd();
+            };
+            Home();
+            if (page != "") Loaded += async (s, e) => { await ScanNow(); Go(Array.FindIndex(Steps, t => t.Id == page)); };
+        }
+
+        // ---------- mảnh ghép giao diện ----------
+        static TextBlock T(string s, double size = 15, Brush c = null, bool bold = false, double mt = 0, double mb = 0)
+        { return new TextBlock { Text = s, FontSize = size, Foreground = c ?? Ink, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, mt, 0, mb) }; }
+        Button Bt(string s, Action a, bool primary = false)
+        { var b = new Button { Content = s, Style = (Style)rd[primary ? "Primary" : "Btn"] }; b.Click += (o, e) => a(); return b; }
+        static StackPanel Hz(params UIElement[] c) { var p = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var x in c) p.Children.Add(x); return p; }
+        static WrapPanel Wr(params UIElement[] c) { var p = new WrapPanel(); foreach (var x in c) { var f = x as FrameworkElement; if (f is Button) f.Margin = new Thickness(0, 0, 10, 10); p.Children.Add(x); } return p; }
+        static Border Box(UIElement c, double mt = 14) { return new Border { Background = Wht, BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 14, 18, 14), Margin = new Thickness(0, mt, 0, 0), Child = c }; }
+        StackPanel Page(string title, string sub)
+        {
+            var p = new StackPanel { Margin = new Thickness(28, 24, 28, 24), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Stretch };
+            p.Children.Add(T(title, 26, null, true)); if (sub != "") p.Children.Add(T(sub, 15, Mut, false, 4)); scroll.Content = p; scroll.ScrollToTop(); return p;
+        }
+        static UIElement Kv(string k, string v, Brush c = null)
+        {
+            var g = new Grid { Margin = new Thickness(0, 4, 0, 4) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.Children.Add(T(k, 15, Mut)); var t = T(v, 15, c); Grid.SetColumn(t, 1); g.Children.Add(t); return g;
+        }
+        static UIElement Mark(Lv l)
+        {
+            string s = l == Lv.Fail ? "✕" : l == Lv.Warn ? "!" : l == Lv.Pass ? "✓" : l == Lv.NA ? "–" : l == Lv.Info ? "i" : "";
+            return new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Top, Background = l == Lv.None ? Brushes.Transparent : Col(l), BorderBrush = l == Lv.None ? B("#AAB6C2") : Col(l), BorderThickness = new Thickness(1.5), Child = new TextBlock { Text = s, Foreground = Wht, FontSize = 12, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        }
+        static UIElement FindingRow(Lv l, string title, string detail)
+        {
+            var g = new Grid { Margin = new Thickness(0, 7, 0, 7) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.Children.Add(Mark(l)); var s = new StackPanel(); s.Children.Add(T(title, 15, null, true)); if (detail != "") s.Children.Add(T(detail, 14, Mut, false, 1)); Grid.SetColumn(s, 1); g.Children.Add(s); return g;
+        }
+        void SaveQuiet() { try { Report.Save(S); } catch (Exception e) { Program.Log(e); } }
+
+        // ---------- điều hướng ----------
+        static Lv StepLevel(Session s, Step t)
+        {
+            var l = t.Keys.Select(k => s.C(k)).ToList(); if (l.Count == 0) return Lv.None; var q = t.Id == "scan" ? s.Carry.Concat(s.ScanFindings).ToList() : new List<Finding>(); if (q.Any(f => f.Level == Lv.Fail)) return Lv.Fail;
+            if (l.Any(c => c.Status == Lv.Fail)) return Lv.Fail; if (l.Any(c => !c.Done)) return Lv.None;
+            if (q.Any(f => f.Level == Lv.Warn) || l.Any(c => c.Status == Lv.Warn || c.Extra.Count > 0)) return Lv.Warn; return l.All(c => c.Status == Lv.NA) ? Lv.NA : Lv.Pass;
+        }
+        void Nav()
+        {
+            nav.Children.Clear(); nav.Children.Add(T("Kiểm Định Máy", 18, null, true, 12, 2)); nav.Children.Add(T(S.Title, 13, Mut, false, 0, 14));
+            for (int i = 0; i < Steps.Length; i++)
+            {
+                int k = i; var b = new Button { Style = (Style)rd["Nav"], IsEnabled = !busy }; if (i == cur) b.Background = B("#E3EEF8");
+                var d = new DockPanel(); var m = (FrameworkElement)Mark(StepLevel(S, Steps[i])); m.VerticalAlignment = VerticalAlignment.Center; if (Steps[i].Id == "done") m.Visibility = Visibility.Hidden;
+                DockPanel.SetDock(m, Dock.Right); d.Children.Add(m); d.Children.Add(new TextBlock { Text = (i + 1) + ". " + Steps[i].Name, VerticalAlignment = VerticalAlignment.Center, FontWeight = i == cur ? FontWeights.SemiBold : FontWeights.Normal });
+                System.Windows.Automation.AutomationProperties.SetName(b, Steps[i].Name); b.Content = d; b.Click += (s, e) => Go(k); nav.Children.Add(b);
+            }
+        }
+        void Foot(bool next)
+        {
+            foot.Children.Clear();
+            if (cur > 0) foot.Children.Add(Bt("Quay lại", () => Go(cur - 1)));
+            if (next && cur < Steps.Length - 1) { var b = Bt("Tiếp theo: " + Steps[cur + 1].Name, () => Go(cur + 1), cur == 0 || StepLevel(S, Steps[cur]) != Lv.None); DockPanel.SetDock(b, Dock.Right); foot.Children.Add(b); }
+            foreach (UIElement e in foot.Children) e.IsEnabled = !busy;
+        }
+        void Go(int i)
+        {
+            if (busy || i < 0) return; if (leave != null) { var l = leave; leave = null; l(); }
+            cur = i; side.Visibility = footBox.Visibility = Visibility.Visible; Nav(); Foot(true);
+            switch (Steps[i].Id)
+            {
+                case "scan": PageScan(); break; case "stress": PageStress(); break; case "screen": PageScreen(); break; case "keys": PageKeys(); break; case "touch": PageTouch(); break;
+                case "audio": PageAudio(); break; case "cam": PageCam(); break; case "ports": PagePorts(); break; case "body": PageBody(); break; default: PageDone(); break;
+            }
+        }
+
+        // ---------- mở đầu ----------
+        void Home()
+        {
+            cur = -1; side.Visibility = footBox.Visibility = Visibility.Collapsed;
+            var p = Page("Kiểm tra máy cũ trước khi mua", "Không cài gì vào máy, không cần mạng, không ghi hay xóa dữ liệu của người bán.");
+            p.HorizontalAlignment = HorizontalAlignment.Center; p.Width = 640; p.Margin = new Thickness(20, 50, 20, 30);
+            var s = new StackPanel(); s.Children.Add(T("Bước đầu: quét nhanh", 18, null, true)); s.Children.Add(T("Khoảng 30 giây. Xem cấu hình thật, độ chai pin, sức khỏe ổ cứng và lịch sử lỗi. Thấy lỗi nặng thì dừng luôn, đỡ mất thời gian.", 15, Mut, false, 4, 14));
+            s.Children.Add(Hz(Bt("Bắt đầu quét", async () => { await ScanNow(); Go(0); }, true))); p.Children.Add(Box(s, 24));
+            s = new StackPanel(); s.Children.Add(T("Sau đó: kiểm tra kỹ", 18, null, true)); s.Children.Add(T("Khoảng 20 phút. App tự chạy tải CPU, RAM, ổ cứng, card đồ họa; sau đó hướng dẫn bạn thử màn hình, phím, loa, camera và cổng. Cuối cùng cho biết nên mua, trả giá hay bỏ.", 15, Mut, false, 4)); p.Children.Add(Box(s));
+            if (!Util.IsAdmin())
+            {
+                s = new StackPanel(); s.Children.Add(T("Nên mở bằng quyền Admin", 16, Amb, true)); s.Children.Add(T("Nếu không, app không đọc được SMART và không đọc thử được ổ cứng. Các phần khác vẫn chạy.", 15, Mut, false, 3, 12));
+                s.Children.Add(Hz(Bt("Mở lại bằng quyền Admin", Elevate))); p.Children.Add(Box(s));
+            }
+            Util.ReportsDir(); p.Children.Add(T(Util.ReportsOnUsb ? "Báo cáo được lưu vào thư mục bao-cao cạnh app." : "USB không ghi được, báo cáo sẽ lưu tạm trên máy này: " + Util.ReportsDir(), 14, Util.ReportsOnUsb ? Mut : Amb, false, 16));
+        }
+        void Elevate()
+        {
+            try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location) { UseShellExecute = true, Verb = "runas" }); S.Scanned = false; Close(); }
+            catch { MessageBox.Show("Chưa được cấp quyền Admin. Bạn vẫn có thể kiểm tra, trừ phần ổ cứng.", "Kiểm Định Máy"); }
+        }
+        async Task ScanNow()
+        {
+            side.Visibility = footBox.Visibility = Visibility.Collapsed; var p = Page("Đang quét máy", ""); p.Width = 640; p.HorizontalAlignment = HorizontalAlignment.Center; p.Margin = new Thickness(20, 120, 20, 20);
+            var bar = new ProgressBar { Height = 10, Maximum = 1, Margin = new Thickness(0, 18, 0, 10), Foreground = Blue }; var t = T("", 15, Mut); p.Children.Add(bar); p.Children.Add(t);
+            var x = new Ctx(); var s = new Session(); busy = true; var tm = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) }; tm.Tick += (o, e) => { bar.Value = x.Progress; t.Text = x.Live; }; tm.Start();
+            try { await Task.Run(() => Scanner.Run(s, x)); } catch (Exception e) { Program.Log(e); s.Scanned = true; s.ScanFindings.Add(new Finding(Lv.Warn, "Quét máy", "Quét chưa trọn vẹn", "Windows trên máy này thiếu thành phần: " + e.Message)); }
+            tm.Stop(); busy = false; S = s; SaveQuiet();
+        }
+
+        // ---------- 1. Cấu hình ----------
+        void PageScan()
+        {
+            var v = S.Judge(); var p = Page(S.Title, ""); var bad = S.Carry.Concat(S.ScanFindings).ToList(); var sm = S.C("smart");
+            bad.Add(new Finding(sm.Status == Lv.None ? Lv.Info : sm.Status, "Ổ cứng", sm.Status == Lv.None ? "Chưa đọc được sức khỏe ổ cứng" : sm.Status == Lv.Pass ? "Ổ cứng khỏe" : sm.Status == Lv.Warn ? "Ổ cứng đã hao mòn" : "Ổ cứng sắp hỏng", sm.Detail));
+            int f = bad.Count(q => q.Level == Lv.Fail), w = bad.Count(q => q.Level == Lv.Warn); var l = new StackPanel();
+            l.Children.Add(T(f > 0 ? "Có " + f + " lỗi nặng, không nên mua" : w > 0 ? "Có " + w + " điểm cần chú ý" : "Quét nhanh chưa thấy lỗi", 19, f > 0 ? Red : w > 0 ? Amb : Grn, true, 0, 4));
+            foreach (var q in bad.OrderByDescending(q => q.Level == Lv.Pass ? 0 : q.Level == Lv.Info ? 1 : (int)q.Level + 2)) l.Children.Add(FindingRow(q.Level, q.Title, q.Detail)); p.Children.Add(Box(l));
+            if (sm.Status == Lv.None && !Util.IsAdmin()) { var e = Hz(Bt("Mở lại bằng quyền Admin để đọc ổ cứng", Elevate)); e.Margin = new Thickness(0, 12, 0, 0); p.Children.Add(e); }
+            else if (sm.Status == Lv.None)
+            {
+                var k = new StackPanel(); k.Children.Add(T("Tự kiểm ổ cứng", 16, null, true)); k.Children.Add(T("Mở CrystalDiskInfo nếu có sẵn trên USB. Chữ Good màu xanh là tốt, Caution hoặc Bad là lỗi.", 15, Mut, false, 3, 10));
+                k.Children.Add(Wr(Bt("Good", () => { sm.Status = Lv.Pass; sm.Detail = "Người dùng xem bằng CrystalDiskInfo: Good."; Go(0); }), Bt("Caution hoặc Bad", () => { sm.Status = Lv.Fail; sm.Detail = "CrystalDiskInfo báo Caution hoặc Bad."; Go(0); }))); p.Children.Add(Box(k));
+            }
+            l = new StackPanel(); l.Children.Add(T("Cấu hình thật của máy", 17, null, true, 0, 6)); foreach (var r in S.Specs) l.Children.Add(Kv(r.K, r.V)); if (S.Specs.Count == 0) l.Children.Add(T("Windows trên máy này không cho đọc cấu hình.", 15, Amb)); p.Children.Add(Box(l));
+            Judge(p, "match", "Cấu hình này có đúng như tin rao không?", "Đúng tin rao", "Khác chút ít", "Sai cấu hình", null);
+        }
+
+        // Khối chấm điểm dùng chung cho các bước thủ công
+        void Judge(StackPanel p, string key, string ask, string ok, string warn, string fail, string na)
+        {
+            var c = S.C(key); var l = new StackPanel(); l.Children.Add(T(ask, 17, null, true, 0, 10)); var note = new TextBox { Text = c.Note, FontSize = 15, Padding = new Thickness(8), MinHeight = 40, TextWrapping = TextWrapping.Wrap, BorderBrush = B("#AAB6C2") };
+            System.Windows.Automation.AutomationProperties.SetName(note, "Ghi chú"); var bs = new List<Tuple<Button, Lv>>();
+            Action paint = () => { foreach (var t in bs) { bool on = c.Status == t.Item2; t.Item1.Background = on ? Col(t.Item2) : Wht; t.Item1.Foreground = on ? Wht : Ink; t.Item1.BorderBrush = on ? Col(t.Item2) : B("#AAB6C2"); } };
+            var w = new WrapPanel();
+            Action<string, Lv> add = (s, lv) =>
+            {
+                if (s == null) return; Button b = null; b = Bt(s, () =>
+                {
+                    c.Status = lv; paint(); Nav(); Foot(true); SaveQuiet();
+                    if (lv == Lv.Warn || lv == Lv.Fail) note.Focus(); else if (key != "match") { int at = cur; var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }; t.Tick += (o, e) => { t.Stop(); if (cur == at) Go(cur + 1); }; t.Start(); }
+                }); b.Margin = new Thickness(0, 0, 10, 10); bs.Add(Tuple.Create(b, lv)); w.Children.Add(b);
+            };
+            add(ok, Lv.Pass); add(warn, Lv.Warn); add(fail, Lv.Fail); add(na, Lv.NA); paint(); l.Children.Add(w); l.Children.Add(T("Ghi chú để trả giá (không bắt buộc)", 14, Mut, false, 2, 4)); note.TextChanged += (s, e) => c.Note = note.Text; l.Children.Add(note); p.Children.Add(Box(l));
+        }
+
+        // ---------- 2. Chạy tải ----------
+        int level = 1;
+        void PageStress()
+        {
+            var p = Page("Chạy tải", "App ép từng linh kiện chạy hết sức rồi đối chiếu kết quả. Chỉ cần sai một lần là báo lỗi. Quạt kêu to là bình thường."); Native.POWER pw; bool bat = Native.GetSystemPowerStatus(out pw) && pw.AC == 0;
+            var rows = rowsPanel = new StackPanel(); var live = new Dictionary<string, TextBlock>(); var bars = new Dictionary<string, ProgressBar>(); var marks = new Dictionary<string, Border>();
+            foreach (var k in StressPlan.Keys)
+            {
+                var c = S.C(k); var g = new Grid { Margin = new Thickness(0, 8, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var m = new Border { Child = Mark(c.Status) }; marks[k] = m; g.Children.Add(m); var t = T(c.Detail == "" ? "Chưa chạy" : c.Detail, 14, c.Status == Lv.Fail ? Red : Mut, false, 1); live[k] = t;
+                var b = new ProgressBar { Height = 6, Maximum = 1, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed, Foreground = Blue }; bars[k] = b; var s = new StackPanel(); s.Children.Add(T(c.Name, 15, null, true)); s.Children.Add(t); foreach (var e in c.Extra) s.Children.Add(T(e.Title, 14, Col(e.Level), true, 1)); s.Children.Add(b); Grid.SetColumn(s, 1); g.Children.Add(s);
+                string kk = k; if (!busy && c.Detail != "") { var r = Bt("Chạy lại", () => RunStress(new[] { kk }, live, bars, marks)); r.MinHeight = 34; r.FontSize = 14; r.Margin = new Thickness(12, 0, 0, 0); r.VerticalAlignment = VerticalAlignment.Top; Grid.SetColumn(r, 2); g.Children.Add(r); } rows.Children.Add(g);
+            }
+            var left = StressPlan.Keys.Where(k => !S.C(k).Done).ToArray(); top = new StackPanel();
+            if (bat) top.Children.Add(T("Máy đang chạy pin. Cắm sạc trước khi chạy, nếu không CPU và card sẽ chạy yếu và kết quả không đúng.", 15, Red, true, 0, 12));
+            var opt = new StackPanel { Margin = new Thickness(0, 0, 0, 12) }; string[] n = { "Nhanh", "Tiêu chuẩn", "Kỹ" }, d = { "khi người bán đang vội", "nên chọn", "khi máy đắt tiền hoặc vừa cài lại Windows" };
+            for (int i = 0; i < 3; i++) { int z = i; var r = new RadioButton { Content = n[i] + ", khoảng " + Math.Round(StressPlan.Total(i) / 60.0) + " phút (" + d[i] + ")", IsChecked = level == i, FontSize = 15, Margin = new Thickness(0, 4, 0, 4), VerticalContentAlignment = VerticalAlignment.Center, GroupName = "lv" }; r.Checked += (s, e) => level = z; opt.Children.Add(r); }
+            top.Children.Add(opt); bool again = left.Length == 0; top.Children.Add(Wr(Bt(again ? "Chạy lại tất cả" : left.Length < StressPlan.Keys.Length ? "Chạy tiếp " + left.Length + " bài còn lại" : "Bắt đầu chạy tải", () => RunStress(again ? StressPlan.Keys : left, live, bars, marks), !again)));
+            p.Children.Add(Box(top)); p.Children.Add(Box(rows)); Extras(p);
+        }
+        StackPanel top, rowsPanel;
+        void Extras(StackPanel p)
+        {
+            string d = System.IO.Path.Combine(Util.ExeDir, "tools"); if (!Directory.Exists(d)) return; var l = new List<string>();
+            try { foreach (var n in new[] { "OCCT*.exe", "HWiNFO64.exe", "DiskInfo64.exe", "GPU-Z*.exe" }) l.AddRange(Directory.GetFiles(d, n, SearchOption.AllDirectories).Take(1)); } catch { }
+            if (l.Count == 0) return; var s = new StackPanel(); s.Children.Add(T("Công cụ thêm trên USB", 16, null, true, 0, 8)); s.Children.Add(Wr(l.Select(f => (UIElement)Bt(System.IO.Path.GetFileNameWithoutExtension(f), () => { try { Process.Start(new ProcessStartInfo(f) { UseShellExecute = true }); } catch { } })).ToArray())); p.Children.Add(Box(s));
+        }
+        async void RunStress(string[] keys, Dictionary<string, TextBlock> live, Dictionary<string, ProgressBar> bars, Dictionary<string, Border> marks)
+        {
+            if (busy) return; busy = true; run = new Ctx(); var x = run; Nav(); Foot(true); string now = ""; int idx = 0; int lv = level; double total = keys.Sum(k => StressPlan.Sec(k, lv)), done = 0;
+            top.Children.Clear(); var hd = T("", 18, null, true); var all = new ProgressBar { Height = 12, Maximum = 1, Margin = new Thickness(0, 10, 0, 12), Foreground = Blue }; top.Children.Add(hd); top.Children.Add(all);
+            Button stop = null; stop = Bt("Dừng", () => { x.Cancel = true; stop.IsEnabled = false; stop.Content = "Đang dừng..."; }); top.Children.Add(Hz(stop)); scroll.ScrollToTop();
+            foreach (var g in rowsPanel.Children.OfType<Grid>()) foreach (var b in g.Children.OfType<Button>()) b.IsEnabled = false;
+            var tm = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            tm.Tick += (s, e) => { if (now == "") return; double q = Math.Min(1, x.Progress), sec = StressPlan.Sec(now, lv); live[now].Text = x.Live; bars[now].Value = q; all.Value = (done + q * sec) / total; int rest = (int)(total - done - q * sec); hd.Text = "Bài " + (idx + 1) + "/" + keys.Length + ", còn khoảng " + (rest >= 60 ? (rest + 30) / 60 + " phút" : Math.Max(1, rest) + " giây"); };
+            tm.Start(); Native.SetThreadExecutionState(0x80000003); SaveQuiet();
+            for (; idx < keys.Length && !x.Cancel; idx++)
+            {
+                string k = keys[idx]; now = k; x.Progress = 0; x.Live = "Đang chuẩn bị"; live[k].Foreground = Ink; bars[k].Visibility = Visibility.Visible;
+                await Task.Run(() => StressPlan.RunOne(S, k, StressPlan.Sec(k, lv), x)); now = ""; done += StressPlan.Sec(k, lv);
+                var c = S.C(k); bars[k].Visibility = Visibility.Collapsed; live[k].Text = c.Detail; live[k].Foreground = c.Status == Lv.Fail ? Red : Mut; marks[k].Child = Mark(c.Status); SaveQuiet();
+            }
+            tm.Stop(); Native.SetThreadExecutionState(0x80000000); busy = false; run = null; Go(cur); System.Media.SystemSounds.Asterisk.Play();
+        }
+
+        // ---------- 10. Kết luận ----------
+        void PageDone()
+        {
+            var v = S.Judge(); var p = Page("Kết luận", ""); var l = new StackPanel(); l.Children.Add(T(v.Title, 30, Col(v.Level), true)); l.Children.Add(T(v.Text, 16, null, false, 4)); var bx = Box(l); bx.BorderBrush = Col(v.Level); bx.BorderThickness = new Thickness(2); p.Children.Add(bx);
+            var bad = S.AllFindings().Where(f => f.Level == Lv.Fail || f.Level == Lv.Warn).OrderByDescending(f => f.Level).ToList();
+            if (bad.Count > 0) { l = new StackPanel(); l.Children.Add(T(v.Fails > 0 ? "Lỗi và điểm cần chú ý" : "Dùng để trả giá", 17, null, true, 0, 4)); foreach (var f in bad) l.Children.Add(FindingRow(f.Level, f.Title, f.Detail)); p.Children.Add(Box(l)); }
+            if (v.Missing.Count > 0)
+            {
+                l = new StackPanel(); l.Children.Add(T("Chưa kiểm tra", 17, null, true, 0, 8)); var w = new WrapPanel();
+                foreach (var c in v.Missing) { var k = c; var b = Bt(c.Name, () => Go(Array.FindIndex(Steps, t => t.Keys.Contains(k.Key)))); b.Margin = new Thickness(0, 0, 10, 10); w.Children.Add(b); }
+                l.Children.Add(w); l.Children.Add(T("Bấm vào mục để làm ngay.", 14, Mut)); p.Children.Add(Box(l));
+            }
+            l = new StackPanel(); l.Children.Add(T("Giá người bán đưa ra (không bắt buộc)", 15, Mut, false, 0, 4)); var tb = new TextBox { Text = S.Price, FontSize = 15, Padding = new Thickness(8), Width = 260, HorizontalAlignment = HorizontalAlignment.Left }; tb.TextChanged += (s, e) => S.Price = tb.Text; l.Children.Add(tb);
+            var bt = Wr(Bt("Xem báo cáo", () => OpenReport(false), true), Bt("Mở thư mục báo cáo", () => OpenReport(true)), Bt("Kiểm máy từ đầu", () => { if (MessageBox.Show("Bắt đầu lại? Báo cáo hiện tại vẫn được lưu.", "Kiểm Định Máy", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { SaveQuiet(); S = new Session(); Home(); } })); bt.Margin = new Thickness(0, 14, 0, 0); l.Children.Add(bt); p.Children.Add(Box(l)); SaveQuiet();
+        }
+        void OpenReport(bool folder)
+        {
+            string f = ""; try { f = Report.Save(S); Process.Start(folder ? new ProcessStartInfo("explorer.exe", "/select,\"" + f + "\"") : new ProcessStartInfo(f) { UseShellExecute = true }); }
+            catch (Exception e) { MessageBox.Show("Không mở được báo cáo. File nằm ở:\n" + (f == "" ? Util.ReportsDir() : f) + "\n\n" + e.Message, "Kiểm Định Máy"); }
+        }
+    }
+}

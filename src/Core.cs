@@ -1,0 +1,235 @@
+// Mô hình dữ liệu + cách ra kết luận. Biên dịch bằng csc.exe có sẵn của .NET Framework (C# 5).
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Principal;
+using System.Text;
+
+namespace KiemDinh
+{
+    public enum Lv { None, Pass, Info, Warn, Fail, NA }
+
+    public class Finding
+    {
+        public Lv Level; public string Cat; public string Title; public string Detail;
+        public Finding(Lv l, string c, string t, string d) { Level = l; Cat = c; Title = t; Detail = d; }
+    }
+
+    // Một mục phải kiểm (tự động hoặc do người dùng chấm)
+    public class Check
+    {
+        public string Key, Name, Detail = "", Note = "";
+        public Lv Status = Lv.None;
+        public bool Manual;
+        public List<Finding> Extra = new List<Finding>();   // cảnh báo kèm theo (nhiệt, tụt xung...)
+        public Check(string k, string n, bool manual) { Key = k; Name = n; Manual = manual; }
+        public bool Done { get { return Status != Lv.None; } }
+    }
+
+    public class Row { public string K, V; public Row(string k, string v) { K = k; V = v; } }
+
+    public class DiskInfo
+    {
+        public int Index; public string Model = ""; public ulong Size; public int Bus; public int Media; public int Health = -1;
+        public bool IsUsb { get { return Bus == 7; } }
+        public bool SmartOk; public string SmartText = "";
+        public string BusName
+        {
+            get
+            {
+                switch (Bus) { case 17: return "NVMe"; case 11: return "SATA"; case 7: return "USB"; case 8: return "RAID"; case 3: return "ATA"; case 10: return "SAS"; case 12: return "SD"; case 13: return "MMC"; }
+                return "Bus " + Bus;
+            }
+        }
+    }
+
+    public class Session
+    {
+        public DateTime Started = DateTime.Now;
+        public string Title = "Máy chưa quét";
+        public string Model = "PC", Serial = "";
+        public bool IsLaptop, Scanned;
+        public List<Row> Specs = new List<Row>();
+        public List<Row> Raw = new List<Row>();
+        public List<DiskInfo> Disks = new List<DiskInfo>();
+        public List<Finding> ScanFindings = new List<Finding>();
+        public List<Finding> Carry = new List<Finding>();      // sập nguồn lần chạy trước
+        public List<Check> Checks = new List<Check>();
+        public string Price = "";
+
+        public Session()
+        {
+            Checks.Add(new Check("match", "Cấu hình đúng tin rao", true));
+            Checks.Add(new Check("smart", "Sức khỏe ổ cứng (SMART)", false));
+            Checks.Add(new Check("disk", "Đọc thử ổ cứng", false));
+            Checks.Add(new Check("ram", "RAM", false));
+            Checks.Add(new Check("cpu", "CPU chạy tải", false));
+            Checks.Add(new Check("vram", "Bộ nhớ card đồ họa (VRAM)", false));
+            Checks.Add(new Check("gpu", "Card đồ họa chạy tải", false));
+            Checks.Add(new Check("combo", "CPU + card cùng lúc (nguồn, tản nhiệt)", false));
+            Checks.Add(new Check("screen", "Màn hình", true));
+            Checks.Add(new Check("keys", "Bàn phím", true));
+            Checks.Add(new Check("touch", "Chuột / touchpad", true));
+            Checks.Add(new Check("audio", "Loa và micro", true));
+            Checks.Add(new Check("cam", "Webcam", true));
+            Checks.Add(new Check("ports", "Cổng, sạc, Wi-Fi", true));
+            Checks.Add(new Check("body", "Ngoại hình", true));
+        }
+        public Check C(string key) { return Checks.First(c => c.Key == key); }
+
+        public List<Finding> AllFindings()
+        {
+            var l = new List<Finding>();
+            l.AddRange(Carry);
+            l.AddRange(ScanFindings);
+            foreach (var c in Checks)
+            {
+                if (c.Status == Lv.Fail || c.Status == Lv.Warn || c.Status == Lv.Pass)
+                {
+                    string d = c.Detail;
+                    if (c.Note.Trim() != "") d = (d == "" ? "" : d + " ") + "Ghi chú: " + c.Note.Trim();
+                    string t = c.Name + (c.Status == Lv.Pass ? ": tốt" : c.Status == Lv.Warn ? ": có vấn đề nhẹ" : ": LỖI");
+                    l.Add(new Finding(c.Status, c.Name, t, d));
+                }
+                l.AddRange(c.Extra);
+            }
+            return l;
+        }
+        public List<Check> Missing() { return Checks.Where(c => !c.Done).ToList(); }
+
+        public Verdict Judge()
+        {
+            var f = AllFindings();
+            var v = new Verdict();
+            v.Fails = f.Count(x => x.Level == Lv.Fail);
+            v.Warns = f.Count(x => x.Level == Lv.Warn);
+            v.Missing = Missing();
+            bool started = Checks.Any(c => c.Done && c.Key != "smart");
+            if (v.Fails > 0)
+            {
+                v.Level = Lv.Fail; v.Title = "Không nên mua";
+                v.Text = "Có " + v.Fails + " lỗi nặng. Chỉ cân nhắc nếu người bán sửa xong rồi cho kiểm tra lại từ đầu.";
+            }
+            else if (v.Missing.Count > 0)
+            {
+                v.Level = v.Warns > 0 ? Lv.Warn : Lv.Info;
+                v.Title = started ? "Chưa kiểm tra đủ" : (v.Warns > 0 ? "Quét nhanh: có điểm cần chú ý" : "Quét nhanh: chưa thấy lỗi");
+                v.Text = "Còn " + v.Missing.Count + " mục chưa kiểm tra" + (v.Warns > 0 ? ", và có " + v.Warns + " cảnh báo" : "") + ". Chưa nên trả tiền.";
+            }
+            else if (v.Warns > 0)
+            {
+                v.Level = Lv.Warn; v.Title = "Mua được nếu giảm giá";
+                v.Text = "Đã kiểm tra đủ, không có lỗi nặng, nhưng có " + v.Warns + " điểm nên dùng để trả giá.";
+            }
+            else
+            {
+                v.Level = Lv.Pass; v.Title = "Đạt, có thể mua";
+                v.Text = "Đã kiểm tra đủ và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test.";
+            }
+            return v;
+        }
+    }
+
+    public class Verdict { public Lv Level; public string Title, Text; public int Fails, Warns; public List<Check> Missing; }
+
+    // Cầu nối giữa bài test chạy nền và giao diện
+    public class Ctx
+    {
+        public volatile bool Cancel;
+        public double Progress;              // 0..1
+        public string Live = "";
+        public string Inject = "";           // chỉ dùng để tự kiểm app: cố tình tạo lỗi
+        public void Set(double p, string s) { Progress = p; Live = s; }
+    }
+
+    public static class Util
+    {
+        public static string ExeDir { get { return AppDomain.CurrentDomain.BaseDirectory; } }
+
+        public static bool IsAdmin()
+        {
+            try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); }
+            catch { return false; }
+        }
+
+        static string repDir;
+        public static bool ReportsOnUsb;
+        public static string ReportsDir()
+        {
+            if (repDir != null) return repDir;
+            foreach (var d in new[] { Path.Combine(ExeDir, "bao-cao"), Path.Combine(Path.GetTempPath(), "KiemDinhMay-bao-cao") })
+            {
+                try
+                {
+                    Directory.CreateDirectory(d);
+                    string p = Path.Combine(d, "." + Guid.NewGuid().ToString("N"));
+                    File.WriteAllText(p, "x"); File.Delete(p);
+                    ReportsOnUsb = d.StartsWith(ExeDir, StringComparison.OrdinalIgnoreCase);
+                    repDir = d; return d;
+                }
+                catch { }
+            }
+            repDir = Path.GetTempPath();
+            return repDir;
+        }
+
+        // Chạy lệnh hệ thống, đọc output, có giới hạn thời gian
+        public static string Run(string exe, string args, int ms, out int code)
+        {
+            code = -1;
+            try
+            {
+                var si = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                using (var p = new Process { StartInfo = si })
+                {
+                    var sb = new StringBuilder();
+                    DataReceivedEventHandler h = (s, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
+                    p.OutputDataReceived += h; p.ErrorDataReceived += h;
+                    p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
+                    if (!p.WaitForExit(ms)) { try { p.Kill(); } catch { } return ""; }
+                    p.WaitForExit();
+                    code = p.ExitCode;
+                    lock (sb) return sb.ToString();
+                }
+            }
+            catch { return ""; }
+        }
+
+        public static string GB(double bytes) { return Math.Round(bytes / 1073741824.0, bytes > 20e9 ? 0 : 1) + " GB"; }
+
+        // ---- Nhật ký: nếu máy sập giữa bài test thì lần mở sau biết ngay ----
+        static string JournalPath { get { return Path.Combine(ReportsDir(), "dang-test.txt"); } }
+        public static void JournalStart(string serial, string test)
+        {
+            try
+            {
+                using (var fs = new FileStream(JournalPath, FileMode.Create, FileAccess.Write, FileShare.Read, 4096, FileOptions.WriteThrough))
+                {
+                    var b = Encoding.UTF8.GetBytes(Environment.MachineName + "/" + serial + "\n" + test + "\n" + DateTime.UtcNow.Ticks);
+                    fs.Write(b, 0, b.Length); fs.Flush(true);
+                }
+            }
+            catch { }
+        }
+        public static void JournalEnd() { try { File.Delete(JournalPath); } catch { } }
+        public static Finding JournalCheck(string serial)
+        {
+            try
+            {
+                if (!File.Exists(JournalPath)) return null;
+                var l = File.ReadAllText(JournalPath).Split('\n');
+                if (l.Length < 3 || l[0] != Environment.MachineName + "/" + serial) return null;
+                var when = new DateTime(long.Parse(l[2]), DateTimeKind.Utc);
+                var boot = DateTime.UtcNow - TimeSpan.FromMilliseconds(Native.GetTickCount64());
+                JournalEnd();
+                if (boot > when)
+                    return new Finding(Lv.Fail, "Sập máy", "Máy tự tắt hoặc khởi động lại khi đang chạy bài: " + l[1],
+                        "Lúc " + when.ToLocalTime().ToString("HH:mm dd/MM/yyyy") + ". Thường do nguồn yếu, quá nhiệt, hoặc lỗi main/card/RAM. Nếu chính bạn tắt máy lúc đó thì bỏ qua và chạy lại bài này.");
+                return new Finding(Lv.Warn, "Dừng đột ngột", "Lần trước app bị đóng khi đang chạy bài: " + l[1], "Hãy chạy lại bài này cho chắc.");
+            }
+            catch { return null; }
+        }
+    }
+}
