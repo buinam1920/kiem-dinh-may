@@ -51,18 +51,22 @@ namespace KiemDinh
         }
     }
 
-    // Theo dõi việc sạc ở trang Cổng. Đạt khi % pin tăng lúc cắm sạc, hoặc nhận đúng cả cắm lẫn rút
+    // Theo dõi việc sạc ở trang Cổng. Chỉ tin khi Windows báo đang nạp (hoặc pin đã đầy): nhận nguồn mà pin không nạp thì chưa chứng minh được gì
     public class ChargeWatch
     {
-        bool ac, bat; int low = -1; public bool Ok, Bad;
+        bool ac, bat; int low = -1, idle; public bool Ok;
+        public bool Bad;      // pin thấp mà không nạp
+        public bool Lost { get { return idle >= 3; } }      // kéo dài vài nhịp, không phải lúc vừa cắm
         public string Feed(int line, int flag, int pct)
         {
-            bool on = line == 1, full = flag != 255 && (flag & 8) != 0; Bad = on && flag != 255 && !full && pct < 50;      // nhiều hãng tự ngừng nạp ở 60-80%, thấp hơn mà không nạp mới đáng ngờ
+            bool on = line == 1, fill = on && flag != 255 && (flag & 8) != 0, top = on && pct >= 95 && pct <= 100; Bad = on && flag != 255 && !fill && pct < 50;
+            idle = Bad ? idle + 1 : 0; if (Lost) { ac = Ok = false; low = -1; }
             if (line == 0) { bat = true; low = -1; }
-            if (on && !Bad) ac = true;
-            if (on && pct <= 100) { if (low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct; }
-            if (ac && bat && !Bad) Ok = true;
-            return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu" : full ? ", đang nạp" : "") + (Ok && !Bad ? ". Sạc hoạt động đúng" : "");
+            if (fill || top) ac = true;
+            if (fill && pct <= 100) { if (low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct; }
+            if (ac && bat) Ok = true;
+            return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
+                : fill ? ", đang nạp" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc" : "") + (Ok && !Bad ? ". Sạc hoạt động đúng" : "");
         }
     }
 
@@ -128,7 +132,7 @@ namespace KiemDinh
             return pct < 20 ? "Pin đang gần cạn (" + pct + "%). Sạc lên trên 30% rồi hãy rút sạc để thử." : "";
         }
         public const string NoBat = "Laptop không có pin";
-        public bool Charged;           // đã thử sạc đạt
+        public bool Charged, NeedCharge;      // đã thử sạc đạt; máy có pin nên phải thử sạc
         public int Bats;               // số viên pin Windows thấy
         public string Late = "";       // card rời hiện ra sau khi quét: phải quét lại mới được test tiếp
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
@@ -162,6 +166,7 @@ namespace KiemDinh
             var l = new List<Finding>();
             l.AddRange(Carry);
             l.AddRange(ScanFindings);
+            var port = C("ports"); if (NeedCharge && !Charged && !Desk && port.Done && port.Status != Lv.Fail) l.Add(new Finding(Lv.Info, "Sạc", "Chưa thử được sạc pin", "App chưa thấy pin nạp điện khi cắm sạc.") { Limit = true });
             const string stop = "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."; bool puff = C("body").Choice.StartsWith("Pin phồng");
             if (Swell == 2 && !puff) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", stop));
             foreach (var c in Checks)

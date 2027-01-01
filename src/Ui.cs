@@ -28,7 +28,7 @@ namespace KiemDinh
             new Step("screen", "Màn hình", "screen"), new Step("keys", "Bàn phím", "keys"), new Step("touch", "Chuột, touchpad", "touch"), new Step("audio", "Loa, micro", "audio"),
             new Step("cam", "Webcam", "cam"), new Step("ports", "Cổng, sạc, mạng", "ports"), new Step("body", "Ngoại hình", "body"), new Step("done", "Kết luận") };
 
-        Session S = new Session(); int cur = -1; bool busy; Ctx run; Action leave; Func<bool> tried; Func<string> lack; Action<Lv> graded;
+        Session S = new Session(); int cur = -1; bool busy; Ctx run; Action leave; Func<bool> tried; Func<string> lack;
         readonly ResourceDictionary rd; readonly StackPanel nav = new StackPanel { Margin = new Thickness(12, 8, 12, 8) }; readonly ScrollViewer scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         readonly DockPanel foot = new DockPanel { LastChildFill = false }; readonly Border side, footBox;
 
@@ -110,7 +110,7 @@ namespace KiemDinh
         void Go(int i)
         {
             if (busy || i < 0) return; if (leave != null) { var l = leave; leave = null; l(); }
-            tried = null; lack = null; graded = null; cur = i; side.Visibility = footBox.Visibility = Visibility.Visible; Nav(); Foot(true);
+            tried = null; lack = null; cur = i; side.Visibility = footBox.Visibility = Visibility.Visible; Nav(); Foot(true);
             switch (Steps[i].Id)
             {
                 case "scan": PageScan(); break; case "stress": PageStress(); break; case "screen": PageScreen(); break; case "keys": PageKeys(); break; case "touch": PageTouch(); break;
@@ -211,7 +211,7 @@ namespace KiemDinh
             if (!s.Desk && s.Bats > 0 && s.Bats < old.Bats) s.ScanFindings.Add(new Finding(Lv.Warn, "Pin", "Một viên pin biến mất giữa chừng", "Lần quét trước có " + old.Bats + " viên, lần này còn " + s.Bats + ". Pin lỏng, chết hoặc vừa bị tháo.") { Keep = true });
             if (s.Bats == 0) s.Bats = old.Bats; if (s.Best < 0 || old.Best > 0 && old.Best < s.Best) s.Best = old.Best;
             if (s.Desk) s.Specs.RemoveAll(r => r.K == "Pin");      // số liệu của bộ lưu điện
-            s.Started = old.Started; s.Price = old.Price; s.Charged = old.Charged; s.Swell = old.Swell;
+            s.Started = old.Started; s.Price = old.Price; s.Charged = old.Charged; s.NeedCharge = old.NeedCharge; s.Swell = old.Swell;
         }
 
         // Người dùng tự chấm pin; nếu Windows không biết loại máy thì câu trả lời này cũng cho biết đó là laptop hay máy bàn
@@ -273,7 +273,7 @@ namespace KiemDinh
         void Judge(StackPanel p, string key, string ask, params string[] options)
         {
             var c = S.C(key); var l = new StackPanel(); l.Children.Add(T(ask, 17, null, true, 0, 10)); var note = new TextBox { Text = c.Note, FontSize = 15, Padding = new Thickness(8), MinHeight = 40, TextWrapping = TextWrapping.Wrap, BorderBrush = B("#AAB6C2") };
-            System.Windows.Automation.AutomationProperties.SetName(note, "Ghi chú"); var bs = new List<Tuple<Button, Lv>>(); var did = tried; var miss = lack; var after = graded;
+            System.Windows.Automation.AutomationProperties.SetName(note, "Ghi chú"); var bs = new List<Tuple<Button, Lv>>(); var did = tried; var miss = lack;
             Action paint = () => { foreach (var t in bs) { bool on = c.Choice == (string)t.Item1.Content; t.Item1.Background = on ? Col(t.Item2) : Wht; t.Item1.Foreground = on ? Wht : Ink; t.Item1.BorderBrush = on ? Col(t.Item2) : B("#AAB6C2"); } };
             var w = new WrapPanel();
             foreach (var op in options)
@@ -283,7 +283,7 @@ namespace KiemDinh
                 {
                     if (lv == Lv.Pass && did != null && !did() && MessageBox.Show(miss != null ? miss() : "Bạn chưa thử xong mục này trong app. Vẫn chấm là tốt?", "Kiểm Định Máy", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
                     int was = S.Swell; if (key == "body") { if (s.StartsWith("Pin phồng")) S.Swell = 2; else if (c.Choice.StartsWith("Pin phồng")) S.Swell = 1; }
-                    c.Status = lv; c.Choice = s; c.Head = lv == Lv.Pass || lv == Lv.NA ? "" : c.Name + ": " + s.Substring(0, 1).ToLower() + s.Substring(1); if (after != null) after(lv); paint(); Nav(); Foot(true); SaveQuiet(); if (was != S.Swell && Math.Max(was, S.Swell) == 2) { Go(cur); return; }
+                    c.Status = lv; c.Choice = s; c.Head = lv == Lv.Pass || lv == Lv.NA ? "" : c.Name + ": " + s.Substring(0, 1).ToLower() + s.Substring(1); paint(); Nav(); Foot(true); SaveQuiet(); if (was != S.Swell && Math.Max(was, S.Swell) == 2) { Go(cur); return; }
                     if (lv == Lv.Warn || lv == Lv.Fail) note.Focus(); else if (key != "match") { int at = cur; var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }; t.Tick += (o, e) => { t.Stop(); if (cur == at) Go(cur + 1); }; t.Start(); }
                 }); b.Margin = new Thickness(0, 0, 10, 10); bs.Add(Tuple.Create(b, lv)); w.Children.Add(b);
             }
