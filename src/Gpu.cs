@@ -13,7 +13,7 @@ namespace KiemDinh
 {
     public class GpuAdapter
     {
-        public int Index; public string Name; public ulong Dedicated; public uint Vendor, Device; public uint LuidLo; public int LuidHi;
+        public string Name; public ulong Dedicated; public uint Vendor, Device; public uint LuidLo; public int LuidHi;
         public int Uma = -1;     // 1: dùng chung RAM (card tích hợp), 0: card rời, -1: không hỏi được
         public string Slot = "";   // vị trí trên bus PCI; màn hình ảo không có
         public string Dev { get { return "VEN_" + Vendor.ToString("X4") + "&DEV_" + Device.ToString("X4"); } }
@@ -152,7 +152,7 @@ namespace KiemDinh
                         if (F<DDesc>(a, 10)(a, d) < 0) continue;
                         uint* u = (uint*)(d + 256); ulong* m = (ulong*)(d + 272); uint* t = (uint*)(d + 296);
                         if ((t[2] & 2) != 0 || u[0] == 0x1414) continue;       // bỏ bộ vẽ phần mềm của Windows
-                        var g = new GpuAdapter { Index = (int)i, Name = new string((char*)d).Trim(), Vendor = u[0], Device = u[1], Dedicated = m[0], LuidLo = t[0], LuidHi = (int)t[1] };
+                        var g = new GpuAdapter { Name = new string((char*)d).Trim(), Vendor = u[0], Device = u[1], Dedicated = m[0], LuidLo = t[0], LuidHi = (int)t[1] };
                         if (!l.Any(z => z.LuidLo == g.LuidLo && z.LuidHi == g.LuidHi)) l.Add(g);
                     }
                     finally { Marshal.Release(a); }
@@ -170,18 +170,30 @@ namespace KiemDinh
             // card rời mạnh nhất đứng đầu: laptop Ryzen hay cấp 1-4 GB cho card tích hợp nên không thể dựa vào dung lượng
             return l.GroupBy(g => g.Name).SelectMany(pick).OrderByDescending(g => g.IsDiscrete).ThenByDescending(g => g.Dedicated).ToList();
         }
+        // Mở đúng card theo mã LUID: số thứ tự có thể đổi khi laptop chuyển card chính giữa hai lần liệt kê
+        static IntPtr Open(GpuAdapter g)
+        {
+            IntPtr f = Factory(), a; if (f == IntPtr.Zero) return f; byte* d = stackalloc byte[512]; uint* t = (uint*)(d + 296);
+            try
+            {
+                var en = F<DEnum>(f, 12);
+                for (uint i = 0; en(f, i, out a) >= 0; i++) { if (F<DDesc>(a, 10)(a, d) >= 0 && t[0] == g.LuidLo && (int)t[1] == g.LuidHi) return a; Marshal.Release(a); }
+                return IntPtr.Zero;
+            }
+            finally { Marshal.Release(f); }
+        }
         static readonly Dictionary<long, int> uma = new Dictionary<long, int>();
         static int AskUma(GpuAdapter g)
         {
             long key = ((long)g.LuidHi << 32) | g.LuidLo; int r; lock (uma) if (uma.TryGetValue(key, out r)) return r;
-            IntPtr f = Factory(), a = IntPtr.Zero, d = IntPtr.Zero, c = IntPtr.Zero; r = -1; uint fl;
+            IntPtr a = Open(g), d = IntPtr.Zero, c = IntPtr.Zero; r = -1; uint fl;
             try
             {
-                if (F<DEnum>(f, 12)(f, (uint)g.Index, out a) >= 0 && D3D11CreateDevice(a, 0, IntPtr.Zero, 0, new uint[] { 0xb000 }, 1, 7, out d, out fl, out c) >= 0)
+                if (a != IntPtr.Zero && D3D11CreateDevice(a, 0, IntPtr.Zero, 0, new uint[] { 0xb000 }, 1, 7, out d, out fl, out c) >= 0)
                 { int* o = stackalloc int[8]; if (F<DFeature>(d, 33)(d, 14, o, 32) >= 0) r = o[7] != 0 ? 1 : 0; }
             }
             catch { }
-            Rel(ref c); Rel(ref d); Rel(ref a); Rel(ref f); lock (uma) uma[key] = r; return r;
+            Rel(ref c); Rel(ref d); Rel(ref a); lock (uma) uma[key] = r; return r;
         }
 
         IntPtr ad, dev, ctx, cb, res, resUav, stage;
@@ -192,8 +204,7 @@ namespace KiemDinh
 
         public Gpu(GpuAdapter g)
         {
-            info = g; IntPtr f = Factory();
-            try { if (F<DEnum>(f, 12)(f, (uint)g.Index, out ad) < 0) throw new Exception("không mở được card"); } finally { Marshal.Release(f); }
+            info = g; ad = Open(g); if (ad == IntPtr.Zero) throw new Exception("không mở được card");
             uint fl; int hr = D3D11CreateDevice(ad, 0, IntPtr.Zero, 0, new uint[] { 0xb000 }, 1, 7, out dev, out fl, out ctx);
             if (hr < 0) { Dispose(); throw new Exception("card không hỗ trợ DirectX 11 hoặc driver lỗi (0x" + hr.ToString("X8") + ")"); }
             try
@@ -424,7 +435,8 @@ namespace KiemDinh
                     finally { hot = sen.MaxTemp; if (cpu != null) { cpu.Stop(); if (clk != null) clk.Dispose(); if (clk != null && o != null && o.Status == Lv.Pass) clk.AddTo(o, g.IsDiscrete); } }
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
-                if (hot >= 87) all.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(hot) + "°C", g.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
+                // card tích hợp nằm chung chip với CPU, chạy 90-95°C khi tải nặng vẫn là bình thường
+                if (hot >= (g.IsDiscrete ? 87 : 97)) all.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(hot) + "°C", g.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
                 if (o == null)      // bấm Dừng không được xóa lỗi đã thấy
                 {
                     if (all.Status != Lv.Fail) { all.Status = Lv.None; txt.Insert(0, "Đã dừng giữa chừng."); }

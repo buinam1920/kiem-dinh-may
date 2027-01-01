@@ -210,7 +210,7 @@ namespace KiemDinh
             var l = disks.Where(d => !d.External && d.Size > 0).ToList();
             if (!disks.Any(d => !d.External)) return new Outcome(Lv.None, "Không thấy ổ cứng trong máy.");
             if (!Util.IsAdmin()) return new Outcome(Lv.None, "Cần mở app bằng quyền Admin để đọc thử ổ cứng.");
-            var txt = new List<string>(); Lv worst = Lv.Pass; bool skipped = false;
+            var txt = new List<string>(); Lv worst = Lv.Pass; bool skipped = false; var slow = new List<Finding>();
             foreach (var d in disks.Where(q => !q.External && q.Size == 0)) { skipped = true; txt.Add(d.Model + ": Windows không báo dung lượng, chưa đọc thử được."); }
             for (int k = 0; k < l.Count && !x.Cancel; k++)
             {
@@ -227,10 +227,10 @@ namespace KiemDinh
                 if (r.Err == 0 && (r.Denied || r.Bytes == 0)) { txt.Add(d.Model + ": Windows không cho đọc trực tiếp."); skipped = true; continue; }
                 double mbs = r.Busy > 0 ? r.Counted / r.Busy / 1e6 : 0, min = d.Bus == 8 ? 0 : d.Bus == 17 ? 300 : d.Media == 4 ? 100 : d.Media == 3 ? 25 : 0;
                 txt.Add(d.Model + ": đọc " + Math.Round(r.Bytes / 1e9, 1) + " GB, khoảng " + Math.Round(mbs) + " MB/s" + (mbs < min ? " (chậm bất thường)" : "") + ", " + r.Err + " lỗi" + (r.Slow > 0 ? ", " + r.Slow + " chỗ đọc rất chậm" : "") + ".");
-                if (r.Err > 0) worst = Lv.Fail; else if ((r.Slow > 2 || mbs < min) && worst != Lv.Fail) worst = Lv.Warn;
+                if (r.Err > 0) worst = Lv.Fail; else if (r.Slow > 2 || mbs < min) slow.Add(new Finding(Lv.Warn, "Ổ cứng", "Ổ đọc chậm bất thường: " + d.Model, txt.Last()));
             }
-            if (x.Cancel && worst != Lv.Fail) return null;
-            return new Outcome(skipped && worst != Lv.Fail ? Lv.None : worst, string.Join(" ", txt.ToArray()));
+            if (x.Cancel && worst != Lv.Fail) { if (slow.Count == 0) return null; skipped = true; txt.Insert(0, "Đã dừng giữa chừng."); }
+            var all = new Outcome(skipped && worst != Lv.Fail ? Lv.None : worst, string.Join(" ", txt.ToArray())); all.Extra.AddRange(slow); return all;
         }
 
         class Reader

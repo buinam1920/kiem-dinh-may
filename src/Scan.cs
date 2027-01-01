@@ -206,7 +206,7 @@ namespace KiemDinh
         // lỗi xét trước, đủ chỉ số xét sau. Wear = 0 ở ổ không phải NVMe thường chỉ là "không biết"
         public static Lv Reliability(DiskInfo d, object we, object re, object wr, double hours)
         {
-            Func<object, double> n = v => v == null ? 0 : Convert.ToDouble(v); bool hdd = d.Media == 3; double wear = n(we), err = n(re) + n(wr);
+            Func<object, double> n = v => v == null ? 0 : Convert.ToDouble(v); bool hdd = d.Media == 3; double wear = hdd ? 0 : n(we), err = n(re) + n(wr);
             if (err == 0 && wear < 80 && (re == null || !hdd && we == null)) return Lv.None;
             d.Worn = wear >= 80; d.SmartOk = true; d.NoWear = !hdd && err == 0 && wear == 0 && d.Bus != 17;
             d.SmartText = (hdd ? "" : wear > 0 || d.Bus == 17 && we != null ? "còn " + Math.Max(0, 100 - wear) + "% tuổi thọ, " : "không rõ tuổi thọ, ") + (hours > 0 ? "chạy " + hours + " giờ, " : "") + (err == 0 && re == null ? "không rõ số lỗi đọc." : err == 0 && wr == null ? "0 lỗi đọc không sửa được, không rõ số lỗi ghi." : err + " lỗi đọc ghi không sửa được.");
@@ -330,20 +330,25 @@ namespace KiemDinh
         }
         public static void BatteryXml(Session s, XDocument doc)
         {
-            var c = s.C("battery"); Lv worst = Lv.Pass; var txt = new List<string>(); double low = 100;
+            var c = s.C("battery"); Lv worst = Lv.Pass; var txt = new List<string>(); double low = 100; int read = 0;
             var bats = doc.Descendants().Where(e => e.Name.LocalName == "Battery" && e.Parent != null && e.Parent.Name.LocalName == "Batteries").ToList();
             if (bats.Count == 0) throw new Exception("no battery");
             foreach (var b in bats)
             {
                 Func<string, double> n = k => { var e = b.Elements().FirstOrDefault(z => z.Name.LocalName == k); double r; return e != null && double.TryParse(e.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out r) ? r : 0; };
                 double des = n("DesignCapacity"), full = n("FullChargeCapacity"), cyc = n("CycleCount");
-                if (des <= 0 || full <= 0) throw new Exception("no capacity");
+                if (des <= 0 || full <= 0) continue; read++;
                 double pct = Math.Min(100, Math.Round(full / des * 100)); low = Math.Min(low, pct); if (pct < 78) worst = Lv.Warn;
                 txt.Add("Còn giữ được " + Math.Round(full / 1000) + " / " + Math.Round(des / 1000) + " Wh" + (cyc > 0 ? ", " + cyc + " lần sạc." : ".") + (full >= des && cyc == 0 ? " Số liệu như pin mới tinh, có thể pin không tự báo đúng." : "")); if (full >= des && cyc == 0) c.Hint = "Rút sạc dùng thử 5 phút cho chắc.";
             }
+            if (read == 0) throw new Exception("no capacity");
             s.Specs.Add(new Row("Pin", "còn " + low + "% so với lúc mới"));
             c.Status = worst; c.Head = (low < 60 ? "Pin chai nặng, còn " : worst == Lv.Warn ? "Pin đã chai, còn " : "Pin tốt, còn ") + low + "%";
             c.Detail = string.Join(" ", txt.ToArray()) + (low < 60 ? " Nên tính tiền thay pin khi trả giá." : "");
+            if (read == bats.Count) return;
+            // laptop hai pin: giữ số đã đo được, viên kia phải dùng thử mới biết
+            c.Detail += " Mới đọc được " + read + "/" + bats.Count + " viên pin, viên còn lại Windows không báo dung lượng."; c.Hint = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không.";
+            if (worst == Lv.Pass) { c.Status = Lv.None; c.Head = "Chưa đọc được hết các viên pin"; }
         }
 
         // ---------------- Card đồ họa bị tắt, gỡ driver hoặc giấu ----------------

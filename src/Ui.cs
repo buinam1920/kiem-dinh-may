@@ -179,7 +179,7 @@ namespace KiemDinh
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + g.Name, "Lần quét trước có, lần này không thấy. Có thể do chế độ tiết kiệm, hoặc card mất kết nối. Hỏi rõ người bán.") { Keep = true });
             if (old.Late != "" && cards(s, old.Late) <= cards(old, old.Late) && !s.ScanFindings.Any(z => z.Title.EndsWith("biến mất giữa chừng: " + old.Late)))
                 s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Card rời biến mất giữa chừng: " + old.Late, "Có lúc thấy card này lúc chạy tải, quét lại thì không. Card có thể mất kết nối, và chưa được test. Hỏi rõ người bán.") { Keep = true });
-            Func<Session, string> cfg = z => string.Join("|", z.Specs.Where(r => r.K != "Màn hình chính" && r.K != "Pin" && r.K != "Công suất card tối đa").Select(r => r.K + r.V).ToArray()); bool newCfg = cfg(old) != cfg(s);
+            Func<Session, string> cfg = z => string.Join("|", z.Specs.Where(r => r.K != "Màn hình chính" && r.K != "Pin" && r.K != "Công suất card tối đa").Select(r => r.K + r.V).OrderBy(r => r).ToArray()); bool newCfg = cfg(old) != cfg(s);
             for (int i = 0; i < s.Checks.Count; i++)
             {
                 var c = old.Checks[i]; var n = s.Checks[i];

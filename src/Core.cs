@@ -34,7 +34,7 @@ namespace KiemDinh
         // mức hiển thị: đã từng lỗi thì không bao giờ hiện xanh
         public Lv Shown { get { return Past != "" || Extra.Any(f => f.Level == Lv.Fail) ? Lv.Fail : Status == Lv.Pass && Extra.Any(f => f.Level == Lv.Warn) ? Lv.Warn : Status; } }
         // pin: số liệu Windows đẹp nhưng có cảnh báo khác thì không được khẳng định "Pin tốt"
-        public string Title { get { return Shown == Lv.Warn ? Head.Replace("Pin tốt, còn", "Windows báo pin còn").Replace("Ổ cứng khỏe", "Các chỉ số khác của ổ bình thường") : Head; } }
+        public string Title { get { return Past != "" && Status == Lv.Pass ? "Lần này chưa thấy lỗi" : Shown == Lv.Warn ? Head.Replace("Pin tốt, còn", "Windows báo pin còn").Replace("Ổ cứng khỏe", "Các chỉ số khác của ổ bình thường") : Head; } }
         public bool Done { get { return Status != Lv.None; } }
         // cảnh báo đã đo được ở lần chạy trước: chạy lại không được làm nó biến mất
         public List<Finding> Aged()
