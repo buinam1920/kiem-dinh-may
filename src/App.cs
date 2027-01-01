@@ -31,6 +31,7 @@ namespace KiemDinh
                     Log(e.Exception); e.Handled = true;
                     MessageBox.Show("Có lỗi ở mục này, các mục khác vẫn dùng được.\n\n" + e.Exception.Message, "Kiểm Định Máy");
                 };
+                foreach (var n in Arg(a, "--same=").Split('|')) if (n != "") Util.Same.Add(n);
                 app.Run(new MainWindow(Arg(a, "--page=")));
                 return 0;
             }
@@ -84,7 +85,7 @@ namespace KiemDinh
         {
             var c = s.C(key); DateTime from = DateTime.Now; bool bat = Util.OnBattery();
             if (c.Status == Lv.Fail || c.Extra.Any(f => f.Level == Lv.Fail)) c.Past = (c.Detail + " " + string.Join(" ", c.Extra.Where(f => f.Level == Lv.Fail).Select(f => f.Title + ".").ToArray())).Trim();
-            var aged = c.Aged(); c.Status = Lv.None; c.Detail = ""; c.Extra = new List<Finding>();
+            var aged = c.Aged(); c.Status = Lv.None; c.Detail = c.Hint = ""; c.Extra = new List<Finding>();
             Util.JournalStart(s.Serial, c.Name); Outcome o = null;
             using (var w = new Timer(_ => { if (Util.OnBattery()) bat = true; }, null, 1000, 1000))
             try
@@ -100,7 +101,7 @@ namespace KiemDinh
             catch (Exception e) { Program.Log(e); o = new Outcome(Lv.None, "Không chạy được: " + e.Message); }
             finally { Util.JournalEnd(); }
             if (o == null) o = new Outcome(Lv.None, "Đã dừng giữa chừng.");      // vẫn xem Windows có ghi lỗi trước lúc dừng không
-            if (bat && o.Status == Lv.Pass && (key == "cpu" || key == "gpu" || key == "combo")) { o.Status = Lv.None; o.Detail = "Máy chạy bằng pin trong lúc test nên CPU và card bị giảm sức. Cắm sạc rồi chạy lại. " + o.Detail; o.Extra.Clear(); }
+            if (bat && o.Status == Lv.Pass && (key == "cpu" || key == "gpu" || key == "combo")) { o.Status = Lv.None; o.Detail = "Máy chạy bằng pin trong lúc test nên CPU và card bị giảm sức. " + o.Detail; c.Hint = "Cắm sạc rồi chạy lại."; o.Extra.Clear(); }
             // lỗi Windows ghi lại đúng trong lúc chạy tải
             var ev = Scanner.ReadEvents(from);
             if (ev.WheaFatal > 0) { o.Status = Lv.Fail; o.Detail = "Windows ghi " + ev.WheaFatal + " lỗi phần cứng nặng (WHEA) trong lúc chạy. " + o.Detail; }

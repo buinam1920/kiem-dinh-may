@@ -25,7 +25,7 @@ namespace KiemDinh
     // Một mục phải kiểm (tự động hoặc do người dùng chấm)
     public class Check
     {
-        public string Key, Name, Detail = "", Note = "", Head = "", Choice = "";
+        public string Key, Name, Detail = "", Note = "", Head = "", Choice = "", Hint = "";      // Hint: việc nên thử thêm, chỉ hiện khi an toàn
         public string Past = "";      // lỗi nặng ở lần chạy trước; chạy lại đạt cũng không xóa
         public Lv Status = Lv.None;
         public bool Manual;
@@ -74,6 +74,7 @@ namespace KiemDinh
         public string Model = "PC", Serial = "";
         public bool IsLaptop, IsDesktop, Scanned;      // cả hai đều false: chưa biết loại máy
         public bool KindSure;   // loại máy do phần cứng khai, không phải do người dùng chọn
+        public double RamAll, RamUse, RamStick;
         public bool HasBat;     // Windows có thấy pin (của laptop, hoặc của bộ lưu điện cắm vào máy bàn)
         public bool Desk { get { return IsDesktop && !IsLaptop; } }
         public bool OwnOk;      // lần quét này có thật sự hỏi được máy có thuộc công ty không
@@ -118,6 +119,9 @@ namespace KiemDinh
         }
         public Check C(string key) { return Checks.First(c => c.Key == key); }
 
+        // pin phồng thì không được hiện bất kỳ lời khuyên nào bảo cắm sạc hay dùng pin
+        public string Say(Check c) { return Swell == 2 || c.Hint == "" ? c.Detail : (c.Detail + " " + c.Hint).Trim(); }
+
         public List<Finding> AllFindings()
         {
             var l = new List<Finding>();
@@ -129,7 +133,7 @@ namespace KiemDinh
             {
                 if (c.Status == Lv.Fail || c.Status == Lv.Warn || c.Status == Lv.Pass)
                 {
-                    string d = c.Key == "body" && puff ? stop : c.Detail;
+                    string d = c.Key == "body" && puff ? stop : Say(c);
                     if (c.Note.Trim() != "") d = (d == "" ? "" : d + " ") + "Ghi chú: " + c.Note.Trim();
                     string t = c.Head != "" ? c.Head : c.Name + (c.Status == Lv.Pass ? ": tốt" : c.Status == Lv.Warn ? ": có vấn đề nhẹ" : ": LỖI");
                     l.Add(new Finding(c.Status, c.Name, t, d));
@@ -265,11 +269,11 @@ namespace KiemDinh
             { var b = Encoding.UTF8.GetBytes(text); fs.Write(b, 0, b.Length); fs.Flush(true); }
         }
         public static void JournalStart(string serial, string test)
-        { try { mine = true; journal = FileFor("dang-test", serial); Write(journal, Id(serial) + "\n" + test + "\n" + DateTime.UtcNow.Ticks); } catch { } }
+        { try { mine = true; journal = FileFor("dang-test", serial); if (Known(serial) == "") journal = journal.Replace(".txt", DateTime.UtcNow.Ticks + ".txt"); Write(journal, Id(serial) + "\n" + test + "\n" + DateTime.UtcNow.Ticks); } catch { } }
         public static void JournalEnd() { if (mine) try { File.Delete(journal); mine = false; } catch { } }
 
         // Lỗi sập được chuyển sang file riêng và giữ lại tới khi người dùng xác nhận đó là do mình tắt máy
-        static readonly HashSet<string> skip = new HashSet<string>();
+        static readonly HashSet<string> skip = new HashSet<string>(); public static readonly HashSet<string> Same = new HashSet<string>();      // Same: người dùng xác nhận đúng là máy này
         public static List<Finding> JournalCheck(string serial)
         {
             var shown = new List<Finding>();
@@ -281,7 +285,7 @@ namespace KiemDinh
                 if (!mine) foreach (var f in Directory.GetFiles(ReportsDir(), "dang-test-*.txt"))
                     try
                     {
-                        var j = File.ReadAllText(f).Split('\n'); if (j[0] != Id(serial)) continue;      // của máy khác, hoặc chưa chắc: để nguyên file
+                        var j = File.ReadAllText(f).Split('\n'); if (Known(serial) == "" || j[0] != Id(serial)) continue;      // của máy khác, hoặc chưa chắc: để nguyên file
                         string to = Path.Combine(ReportsDir(), "sap-may-" + Path.GetFileName(f).Substring(10));
                         if (j.Length >= 3) { bool reboot = late(j); if (reboot || !File.Exists(to)) Write(to, j[0] + "\n" + j[1] + "\n" + j[2] + "\n" + (reboot ? "1" : "0")); }
                         File.Delete(f);
@@ -292,7 +296,7 @@ namespace KiemDinh
                     {
                         if (!ours(f)) continue;
                         var l = File.ReadAllText(f).Split('\n'); if (l.Length < 3) continue;
-                        string when = "Lúc " + new DateTime(long.Parse(l[2]), DateTimeKind.Utc).ToLocalTime().ToString("HH:mm dd/MM/yyyy") + ". "; bool down = l.Length > 3 ? l[3] == "1" : late(l), sure = l[0] == Id(serial) && Known(serial) != "";
+                        string when = "Lúc " + new DateTime(long.Parse(l[2]), DateTimeKind.Utc).ToLocalTime().ToString("HH:mm dd/MM/yyyy") + ". "; bool down = l.Length > 3 ? l[3] == "1" : late(l), sure = l[0] == Id(serial) && Known(serial) != "" || Same.Contains(Path.GetFileName(f));
                         if (skip.Contains((sure ? "!" : "?") + f)) continue;      // bỏ qua lúc chưa chắc thì khi đã chắc vẫn phải báo
                         string why = down ? "Thường do nguồn yếu, quá nhiệt, hoặc lỗi main, card, RAM." : "Hãy chạy lại bài này cho chắc.";
                         shown.Add(!sure ? new Finding(Lv.Warn, down ? "Sập máy" : "Dừng đột ngột", "Có thể máy này từng " + (down ? "sập" : "bị đóng app đột ngột") + " khi đang chạy bài: " + l[1], when + "Trùng tên máy nhưng không đối chiếu được số serial. " + why)
@@ -305,8 +309,8 @@ namespace KiemDinh
             catch { }
             return shown;
         }
-        // file chưa chắc của máy này thì chỉ bỏ qua trong lần mở này, không xóa: có thể là bằng chứng của máy khác
-        public static void CrashForget(Finding f) { skip.Add((f.Soft ? "?" : "!") + f.Dev); if (!f.Soft) try { File.Delete(f.Dev); } catch { } }
+        // file của máy khác thì chỉ ẩn trong lần mở này, không xóa bằng chứng của máy đó
+        public static void CrashForget(Finding f, bool mineToo) { skip.Add("?" + f.Dev); if (mineToo) skip.Add("!" + f.Dev); if (mineToo) try { File.Delete(f.Dev); } catch { } }
 
         public static bool OnBattery() { Native.POWER p; return Native.GetSystemPowerStatus(out p) && p.AC == 0; }
     }

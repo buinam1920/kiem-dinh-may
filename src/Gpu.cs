@@ -356,7 +356,8 @@ namespace KiemDinh
             int drop = Math.Max(rC.DropPct(), rR.DropPct());
             var o = new Outcome(Lv.Pass, info.Name + ": " + Stress.Span(sec) + ", 0 lỗi, " + (sen == null ? "" : sen.MaxText) + Stress.SpeedText(drop));
             if (rP.DropPct() >= 50) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "CPU tụt " + rP.DropPct() + "% tốc độ khi chạy cùng card", "Tản nhiệt hoặc nguồn không gánh nổi cả hai."));
-            if (drop >= 25) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card tụt " + drop + "% tốc độ khi nóng", "Tản nhiệt kém hoặc nguồn không đủ. Cần vệ sinh, thay keo."));
+            if (drop >= (info.IsDiscrete ? 25 : 50))      // card tích hợp chia chung công suất với CPU: tụt vừa phải là bình thường
+                 o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card tụt " + drop + "% tốc độ khi nóng", "Tản nhiệt kém hoặc nguồn không đủ. Cần vệ sinh, thay keo."));
             if (sen != null && sen.MaxTemp >= 87) o.Extra.Add(new Finding(Lv.Warn, "Nhiệt độ", "Card nóng tới " + Math.Round(sen.MaxTemp) + "°C", info.Name + ". Nên vệ sinh và thay keo tản nhiệt."));
             return o;
         }
@@ -395,7 +396,7 @@ namespace KiemDinh
                     }
                     catch (GpuDead e) { o = new Outcome(Lv.Fail, g.Name + ": card bị treo giữa chừng (" + e.Message + ")."); }
                     catch (Exception e) { o = new Outcome(Lv.None, g.Name + ": không test được, " + e.Message + "."); }
-                    finally { if (cpu != null) { cpu.Stop(); if (clk != null) clk.Dispose(); if (clk != null && o != null && o.Status == Lv.Pass) clk.AddTo(o); } }
+                    finally { if (cpu != null) { cpu.Stop(); if (clk != null) clk.Dispose(); if (clk != null && o != null && o.Status == Lv.Pass) clk.AddTo(o, g.IsDiscrete); } }
                 }
                 if (cpu != null && cpu.Errors > 0) o = new Outcome(Lv.Fail, "CPU tính sai khi chạy cùng card. Nguồn hoặc main không ổn định.");
                 if (o == null) { if (all.Status != Lv.Fail) return null; break; }      // bấm Dừng không được xóa lỗi đã thấy

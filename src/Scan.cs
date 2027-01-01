@@ -62,7 +62,7 @@ namespace KiemDinh
                     s.Specs.Add(new Row("CPU", S(c, "Name") + " (" + S(c, "NumberOfCores") + " nhân, " + S(c, "NumberOfLogicalProcessors") + " luồng)"));
                 Ram(s);
             });
-            Try(x, 2, "Đọc card đồ họa và màn hình", () => { GpuInfo(s); });
+            Try(x, 2, "Đọc card đồ họa và màn hình", () => { GpuInfo(s); RamCheck(s); });
             Try(x, 3, "Đọc sức khỏe ổ cứng", () => DisksScan(s));
             Try(x, 4, "Đọc pin", () => Battery(s));
             Try(x, 5, "Tìm card bị tắt hoặc giấu", () => HiddenCards(s));
@@ -92,8 +92,8 @@ namespace KiemDinh
             string t = "";
             if (d.Count > 0) types.TryGetValue((int)N(d[0], "SMBIOSMemoryType"), out t);
             double sp = d.Count == 0 ? 0 : d.Min(a => N(a, "ConfiguredClockSpeed"));
-            var m = new Native.MEMORYSTATUSEX(); Native.GlobalMemoryStatusEx(m); var lost = total > 0 && m.total > 0 ? RamLost(total, m.total, d.Min(a => N(a, "Capacity"))) : null; if (total == 0) total = m.total; if (lost != null) s.ScanFindings.Add(lost);
-            s.Specs.Add(new Row("RAM", Util.GB(total) + (string.IsNullOrEmpty(t) ? "" : " " + t) + (sp > 0 ? " " + sp + " MT/s" : "") + (d.Count == 0 ? ", không đọc được số thanh" : ", " + d.Count + " thanh / " + slots + " khe") + (lost == null ? "" : " (Windows chỉ dùng được " + Util.GB(m.total) + ")")));
+            var m = new Native.MEMORYSTATUSEX(); Native.GlobalMemoryStatusEx(m); if (total > 0 && m.total > 0) { s.RamAll = total; s.RamUse = m.total; s.RamStick = d.Min(a => N(a, "Capacity")); } if (total == 0) total = m.total;
+            s.Specs.Add(new Row("RAM", Util.GB(total) + (string.IsNullOrEmpty(t) ? "" : " " + t) + (sp > 0 ? " " + sp + " MT/s" : "") + (d.Count == 0 ? ", không đọc được số thanh" : ", " + d.Count + " thanh / " + slots + " khe")));
             foreach (var a in d)
                 s.Raw.Add(new Row("RAM " + S(a, "DeviceLocator"), Util.GB(N(a, "Capacity")) + " " + S(a, "ConfiguredClockSpeed") + " MT/s " + S(a, "Manufacturer") + " " + S(a, "PartNumber")));
             if (d.Count == 1 && slots >= 2)
@@ -102,11 +102,13 @@ namespace KiemDinh
                 s.ScanFindings.Add(new Finding(Lv.Info, "RAM", "Các thanh RAM khác loại nhau", "Thường là đã nâng cấp. Bài test RAM sẽ cho biết chúng có chạy ổn cùng nhau không."));
         }
 
-        // Thiếu gần trọn một thanh: thanh, khe hoặc kênh RAM không chạy. Thiếu ít hơn là phần bình thường dành cho card tích hợp
-        public static Finding RamLost(double total, double usable, double stick)
+        // Thiếu gần trọn một thanh: thanh, khe hoặc kênh RAM không chạy. Trừ phần BIOS cắt cho card tích hợp (máy Ryzen có khi 2-4 GB)
+        public static void RamCheck(Session s)
         {
-            if (stick <= 0 || total - usable < stick * 0.9) return null;
-            return new Finding(Lv.Warn, "RAM", "Windows chỉ dùng được " + Util.GB(usable) + " trong " + Util.GB(total) + " RAM", "Một thanh RAM, khe cắm hoặc main có thể đã hỏng; đôi khi do cài đặt BIOS. Yêu cầu người bán sửa cho nhận đủ rồi hãy mua.") { Keep = true };
+            double miss = s.RamAll - s.RamUse, min = s.RamStick * 0.9, own = s.Gpus.Where(g => g.Uma != 0).Sum(g => (double)g.Dedicated); if (s.RamStick <= 0 || miss < min) return;
+            string use = Util.GB(s.RamUse); foreach (var r in s.Specs.Where(q => q.K == "RAM")) r.V += " (Windows dùng được " + use + ")";
+            if (s.Gpus.Count == 0 || miss - own < min) return;      // không hỏi được card thì không biết phần nào là của card
+            s.ScanFindings.Add(new Finding(Lv.Warn, "RAM", "Windows chỉ dùng được " + use + " trong " + Util.GB(s.RamAll) + " RAM", "Một thanh RAM, khe cắm hoặc main có thể đã hỏng; đôi khi do cài đặt BIOS. Yêu cầu người bán sửa cho nhận đủ rồi hãy mua.") { Keep = true });
         }
 
         static void GpuInfo(Session s)
@@ -292,13 +294,14 @@ namespace KiemDinh
             if (d.Media != 3 && d.Media != 4 && (v.ContainsKey(3) || v.ContainsKey(0x0A)) && life < 0) d.Media = 3;      // có chỉ số trục quay: là ổ HDD
             bool hdd = d.Media == 3;
             Func<int, ulong> g = id => v.ContainsKey(id) ? v[id] : 0;
-            ulong real = g(5) & 0xFFFFFFFF, pend = g(0xC5) & 0xFFFFFFFF, unc = g(0xC6) & 0xFFFFFFFF;
+            int re = hdd || v.ContainsKey(5) ? 5 : 0xC4, un = hdd || v.ContainsKey(0xC6) ? 0xC6 : 0xBB;      // nhiều SSD (như Kingston) báo lỗi ở mã C4 và BB thay cho 05 và C6
+            ulong real = g(re) & 0xFFFFFFFF, pend = g(0xC5) & 0xFFFFFFFF, unc = g(un) & 0xFFFFFFFF;
             // dấu hiệu hỏng xét trước; không có dấu hiệu hỏng mà thiếu chỉ số chính thì không được kết luận tốt
             bool bad = pend > 0 || unc > 0 || real > 0;
-            if (!bad && (hdd ? !(v.ContainsKey(5) && v.ContainsKey(0xC5)) : !(v.ContainsKey(5) || life >= 0))) { d.SmartText = "ổ không đưa đủ chỉ số để kết luận."; return Lv.None; }
+            if (!bad && (hdd ? !(v.ContainsKey(5) && v.ContainsKey(0xC5)) : !(v.ContainsKey(re) || v.ContainsKey(0xC5) || v.ContainsKey(un)) && (life < 0 || life > 20))) { d.SmartText = (life >= 0 ? "còn khoảng " + life + "% tuổi thọ, nhưng " : "") + "ổ không đưa đủ chỉ số để kết luận."; return Lv.None; }
             d.SmartOk = true; d.NoWear = !hdd && life < 0 && !bad; var tx = new List<string>();
             if (!hdd) tx.Add(life >= 0 ? "còn khoảng " + life + "% tuổi thọ" : "không rõ tuổi thọ"); if (v.ContainsKey(9)) tx.Add("chạy " + (g(9) & 0xFFFFFF) + " giờ");
-            if (v.ContainsKey(5)) tx.Add(real + " sector đã thay"); if (v.ContainsKey(0xC5)) tx.Add(pend + " sector chờ thay"); if (v.ContainsKey(0xC6)) tx.Add(unc + " sector không đọc được");
+            if (v.ContainsKey(re)) tx.Add(real + " sector đã thay"); if (v.ContainsKey(0xC5)) tx.Add(pend + " sector chờ thay"); if (v.ContainsKey(un)) tx.Add(unc + " sector không đọc được");
             d.SmartText = string.Join(", ", tx.ToArray()) + ".";
             d.Worn = life >= 0 && life <= 20; if (hdd && (pend > 0 || unc > 0 || real >= 50)) return Lv.Fail;
             return bad || d.NoWear || (life >= 0 && life <= 20) ? Lv.Warn : Lv.Pass;
@@ -320,7 +323,7 @@ namespace KiemDinh
             s.HasBat = true; if (s.IsDesktop) s.IsDesktop = s.KindSure = false; else s.IsLaptop = s.KindSure = true;
             string f = Path.Combine(Util.ReportsDir(), "pin-" + Guid.NewGuid().ToString("N") + ".xml"); int code;
             try { Util.Run("powercfg", "/batteryreport /xml /output \"" + f + "\"", 20000, out code); BatteryXml(s, XDocument.Load(f)); }
-            catch { c.Status = Lv.None; c.Head = "Không đọc được độ chai pin"; c.Detail = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không rồi tự chấm."; }
+            catch { c.Status = Lv.None; c.Head = "Không đọc được độ chai pin"; c.Hint = "Rút sạc dùng thử vài phút, xem pin tụt nhanh không rồi tự chấm."; }
             finally { try { File.Delete(f); } catch { } }
         }
         public static void BatteryXml(Session s, XDocument doc)
@@ -334,7 +337,7 @@ namespace KiemDinh
                 double des = n("DesignCapacity"), full = n("FullChargeCapacity"), cyc = n("CycleCount");
                 if (des <= 0 || full <= 0) throw new Exception("no capacity");
                 double pct = Math.Min(100, Math.Round(full / des * 100)); low = Math.Min(low, pct); if (pct < 78) worst = Lv.Warn;
-                txt.Add("Còn giữ được " + Math.Round(full / 1000) + " / " + Math.Round(des / 1000) + " Wh" + (cyc > 0 ? ", " + cyc + " lần sạc." : ".") + (full >= des && cyc == 0 ? " Số liệu như pin mới tinh, có thể pin không tự báo đúng: rút sạc dùng thử 5 phút cho chắc." : ""));
+                txt.Add("Còn giữ được " + Math.Round(full / 1000) + " / " + Math.Round(des / 1000) + " Wh" + (cyc > 0 ? ", " + cyc + " lần sạc." : ".") + (full >= des && cyc == 0 ? " Số liệu như pin mới tinh, có thể pin không tự báo đúng." : "")); if (full >= des && cyc == 0) c.Hint = "Rút sạc dùng thử 5 phút cho chắc.";
             }
             s.Specs.Add(new Row("Pin", "còn " + low + "% so với lúc mới"));
             c.Status = worst; c.Head = (low < 60 ? "Pin chai nặng, còn " : worst == Lv.Warn ? "Pin đã chai, còn " : "Pin tốt, còn ") + low + "%";
@@ -351,7 +354,7 @@ namespace KiemDinh
                 var hw = d["HardwareID"] as string[]; if (hw == null || !hw.Any(h => h.Contains("&CC_03"))) continue;
                 string id = S(d, "DeviceID"), n = S(d, "Name"); int c = (int)N(d, "ConfigManagerErrorCode"); var part = id.Split('\\'); if (part.Length < 2 || part[1].Length < 17) continue; if (c == 45) continue; seen.Add(part[1].Substring(0, 17));      // mã 45: không còn cắm trong máy
                 bool nv = id.Contains("VEN_10DE"), amd = id.Contains("VEN_1002"); if (!nv && !amd && !id.Contains("VEN_8086")) continue; bool arc = Arc(id); if (n == "") n = (nv ? "NVIDIA" : amd ? "AMD" : "Intel") + " chưa rõ tên";      // thiếu driver thì Windows có thể không có tên
-                bool dead = c != 0 || n.Contains("Basic Display") || (nv || amd) && !ad.Any(a => a.Vendor == (nv ? 0x10DEu : 0x1002u)); if (!dead) continue;
+                bool dead = c != 0 || n.Contains("Basic Display") || (nv || amd) && !ad.Any(a => a.Dev.Equals(part[1].Substring(0, 17), StringComparison.OrdinalIgnoreCase)); if (!dead) continue;
                 string why = c == 22 ? "Card đang bị tắt trong Device Manager." : "Card chưa có driver hoặc driver lỗi" + (c == 0 ? "." : " (mã " + c + ").");
                 // có card rời đang chạy tốt thì card tích hợp không dùng được chỉ là chuyện nhỏ (Intel còn có thể khai thêm một thiết bị phụ)
                 bool minor = !nv && !arc && (amd ? disc && !Discrete(n) : disc || ad.Any(a => a.Vendor == 0x8086));
@@ -363,8 +366,8 @@ namespace KiemDinh
             using (var root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\PCI"))
                 if (root != null) foreach (var k in root.GetSubKeyNames())
                     {
-                        bool nv = k.StartsWith("VEN_10DE", StringComparison.OrdinalIgnoreCase), amd = k.StartsWith("VEN_1002", StringComparison.OrdinalIgnoreCase); uint ven = nv ? 0x10DEu : amd ? 0x1002u : 0x8086u;
-                        if (!nv && !amd && !Arc(k) || k.Length < 17 || seen.Contains(k.Substring(0, 17)) || pci.Count == 0 && ad.Any(a => a.Vendor == ven)) continue;
+                        bool nv = k.StartsWith("VEN_10DE", StringComparison.OrdinalIgnoreCase), amd = k.StartsWith("VEN_1002", StringComparison.OrdinalIgnoreCase);
+                        if (!nv && !amd && !Arc(k) || k.Length < 17 || seen.Contains(k.Substring(0, 17)) || pci.Count == 0 && ad.Any(a => a.Dev.Equals(k.Substring(0, 17), StringComparison.OrdinalIgnoreCase))) continue;
                         using (var dev = root.OpenSubKey(k))
                             if (dev != null) foreach (var ins in dev.GetSubKeyNames()) using (var r = dev.OpenSubKey(ins))
                                     {

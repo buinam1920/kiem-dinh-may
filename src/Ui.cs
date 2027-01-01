@@ -139,7 +139,7 @@ namespace KiemDinh
         void Elevate()
         {
             if (S.Checks.Any(c => c.Done && (c.Key != "smart" && c.Key != "battery" || c.Choice != "")) && MessageBox.Show("App sẽ mở lại từ đầu, các mục đã làm phải làm lại (báo cáo cũ vẫn lưu). Tiếp tục?", "Kiểm Định Máy", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            try { if (S.Scanned) SaveQuiet(); Program.Unlock(); Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location) { UseShellExecute = true, Verb = "runas" }); S.Scanned = false; Close(); }
+            try { if (S.Scanned) SaveQuiet(); Program.Unlock(); Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location) { UseShellExecute = true, Verb = "runas", Arguments = Util.Same.Count == 0 ? "" : "\"--same=" + string.Join("|", Util.Same.ToArray()) + "\"" }); S.Scanned = false; Close(); }
             catch { Program.Lock(0); MessageBox.Show("Chưa được cấp quyền Admin. Bạn vẫn có thể kiểm tra, trừ phần ổ cứng.", "Kiểm Định Máy"); }
         }
         async Task ScanNow()
@@ -191,13 +191,18 @@ namespace KiemDinh
                 { if (c.Shown == Lv.Fail && c.Past == "") c.Past = c.Detail; c.Extra = c.Aged().Where(z => !s.ScanFindings.Any(y => z.Title.StartsWith(y.Title))).ToList(); c.Status = Lv.None; c.Detail = ""; }
                 s.Checks[i] = c;
             }
+            // ổ trong máy mất kết nối giữa chừng (đếm cả số ổ cùng tên). Không đọc được ổ nào thì là Windows không trả lời, không phải mất ổ
+            Func<Session, List<string>> inner = z => z.Disks.Where(d => !d.External).Select(d => d.Model).ToList(); var had = inner(old); var now = inner(s);
+            if (now.Count > 0 && now.Count < had.Count) foreach (var m in had.GroupBy(z => z).Where(z => now.Count(y => y == z.Key) < z.Count()).Select(z => "Ổ cứng biến mất giữa chừng: " + z.Key))
+                if (!s.ScanFindings.Any(z => z.Title == m)) s.ScanFindings.Add(new Finding(Lv.Warn, "Ổ cứng", m, "Lần quét trước có, lần này không thấy. Ổ, cáp hoặc khe cắm có thể sắp hỏng.") { Keep = true });
+            if (s.Desk) s.Specs.RemoveAll(r => r.K == "Pin");      // số liệu của bộ lưu điện
             s.Started = old.Started; s.Price = old.Price; s.Swell = old.Swell;
         }
 
         // Người dùng tự chấm pin; nếu Windows không biết loại máy thì câu trả lời này cũng cho biết đó là laptop hay máy bàn
         void SetBattery(Lv lv, string h)
         {
-            var bt = S.C("battery"); bt.Status = lv; bt.Head = bt.Choice = h; bt.Detail = "Người dùng tự xem."; if (S.KindSure) return;
+            var bt = S.C("battery"); bt.Status = lv; bt.Head = bt.Choice = h; bt.Detail = "Người dùng tự xem."; bt.Hint = ""; if (S.KindSure) return;
             S.IsDesktop = lv == Lv.NA; S.IsLaptop = !S.IsDesktop; if (!S.IsDesktop) return; S.Specs.RemoveAll(r => r.K == "Pin"); bt.Extra.Clear();
             var bd = S.C("body"); S.Swell = 0; if (bd.Choice.StartsWith("Pin phồng")) { bd.Status = Lv.None; bd.Choice = bd.Head = ""; }      // không có pin thì không thể phồng
         }
@@ -206,15 +211,16 @@ namespace KiemDinh
         void PageScan()
         {
             var v = S.Judge(); var p = Page(S.Title, ""); var bad = S.Carry.Concat(S.ScanFindings).ToList(); var sm = S.C("smart");
-            var bt = S.C("battery"); foreach (var c in new[] { sm, bt }) { if (c.Past != "") bad.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần quét trước", c.Past)); if (c.Head != "") bad.Add(new Finding(c.Status == Lv.None ? Lv.Info : c.Status, c.Name, c.Head, c.Detail)); bad.AddRange(c.Extra); }
+            var bt = S.C("battery"); foreach (var c in new[] { sm, bt }) { if (c.Past != "") bad.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần quét trước", c.Past)); if (c.Head != "") bad.Add(new Finding(c.Status == Lv.None ? Lv.Info : c.Status, c.Name, c.Head, S.Say(c))); bad.AddRange(c.Extra); }
             int f = bad.Count(q => q.Level == Lv.Fail), w = bad.Count(q => q.Level == Lv.Warn); var l = new StackPanel();
             bool own = bad.Any(q => q.Own), gap; var less = new[] { "CPU", "RAM", "Card|card đồ họa", "Ổ|ổ cứng" }.Where(k => !S.Specs.Any(r => r.K.StartsWith(k.Split('|')[0]))).Select(k => k.Split('|').Last()).ToArray(); gap = sm.Status == Lv.None || bt.Status == Lv.None || less.Length > 0 || !S.OwnOk; l.Children.Add(T(f > 0 ? "Có " + f + " lỗi nặng, không nên mua" : own ? "Chưa được trả tiền: cần xác minh chủ máy" : w > 0 ? "Có " + w + " điểm cần chú ý" : gap ? "Chưa thấy lỗi, nhưng còn mục chưa đọc được" : "Quét nhanh chưa thấy lỗi", 19, f > 0 || own ? Red : w > 0 ? Amb : gap ? Blue : Grn, true, 0, 4));
             foreach (var q in bad.OrderByDescending(q => q.Level == Lv.Pass || q.Level == Lv.NA ? 0 : q.Level == Lv.Info ? 1 : (int)q.Level + 2)) l.Children.Add(FindingRow(q.Level, q.Title, q.Detail)); p.Children.Add(Box(l));
             if (sm.Status == Lv.None && !Util.IsAdmin()) { var e = Hz(Bt("Mở lại bằng quyền Admin để đọc ổ cứng", Elevate)); e.Margin = new Thickness(0, 12, 0, 0); p.Children.Add(e); }
             foreach (var q in S.Carry.ToArray())      // mỗi lần sập xác nhận riêng, để không bỏ nhầm lần chắc chắn
             {
-                var z = q; var k = new StackPanel(); k.Children.Add(T(z.Title, 16, null, true, 0, 10)); Action no = () => { Util.CrashForget(z); S.Carry.Remove(z); SaveQuiet(); Go(0); };
-                k.Children.Add(z.Soft ? Wr(Bt("Đúng là máy này", () => { z.Soft = false; if (z.Cat == "Sập máy") z.Level = Lv.Fail; z.Title = z.Title.Replace("Có thể máy này", "Máy này"); z.Detail = z.Detail.Replace("Trùng tên máy nhưng không đối chiếu được số serial.", "Bạn đã xác nhận đúng máy này."); SaveQuiet(); Go(0); }), Bt("Không phải máy này, hoặc do tôi tự tắt máy", no)) : Wr(Bt("Lần đó do tôi tự tắt máy, bỏ qua", no))); p.Children.Add(Box(k));
+                var z = q; var k = new StackPanel(); k.Children.Add(T(z.Title, 16, null, true, 0, 10)); Action<bool> no = del => { Util.CrashForget(z, del); S.Carry.Remove(z); SaveQuiet(); Go(0); };
+                if (z.Soft) k.Children.Add(Wr(Bt("Đúng là máy này", () => { Util.Same.Add(System.IO.Path.GetFileName(z.Dev)); S.Carry[S.Carry.IndexOf(z)] = Util.JournalCheck(S.Serial).FirstOrDefault(y => y.Dev == z.Dev) ?? z; SaveQuiet(); Go(0); }), Bt("Máy này, nhưng do tôi tự tắt", () => no(true)), Bt("Không phải máy này", () => no(false))));
+                else k.Children.Add(Wr(Bt("Lần đó do tôi tự tắt máy, bỏ qua", () => no(true)))); p.Children.Add(Box(k));
             }
             var act = Wr(Bt("Quét lại", async () => { await ScanNow(); Go(0); })); act.Margin = new Thickness(0, 12, 0, 0);
             if (S.HiddenSoft) act.Children.Add(Wr(Bt("Máy này không có card đó, bỏ qua", () => { S.Dismiss(); SaveQuiet(); Go(0); }))); p.Children.Add(act);
@@ -223,7 +229,12 @@ namespace KiemDinh
                 var k = new StackPanel(); k.Children.Add(T("Máy này là laptop hay máy bàn?", 16, null, true)); k.Children.Add(T("Windows khai là máy bàn nhưng lại thấy có pin. Máy bàn cắm bộ lưu điện cũng bị như vậy.", 15, Mut, false, 3, 10));
                 k.Children.Add(Wr(Bt("Laptop" + (S.IsLaptop ? " (đã chọn)" : ""), () => { S.IsLaptop = true; S.IsDesktop = false; SaveQuiet(); Go(0); }), Bt("Máy bàn, không có pin", () => { SetBattery(Lv.NA, "Máy bàn, không có pin"); SaveQuiet(); Go(0); }))); p.Children.Add(Box(k));
             }
-            if (S.Swell != 2 && (bt.Status == Lv.None || bt.Choice != ""))      // tự chấm thì vẫn sửa lại được nếu bấm nhầm
+            if (S.Desk && bt.Status == Lv.NA && bt.Choice != "")
+            {
+                var k = new StackPanel(); k.Children.Add(T("Đã chọn: máy bàn, không có pin", 16, null, true, 0, 10));
+                k.Children.Add(Wr(Bt(S.KindSure ? "Tôi chọn nhầm" : "Tôi chọn nhầm, đây là laptop", () => { bt.Status = Lv.None; bt.Choice = bt.Detail = ""; bt.Head = "Chưa kiểm pin"; if (!S.KindSure) { S.IsDesktop = false; S.IsLaptop = true; } SaveQuiet(); Go(0); }))); p.Children.Add(Box(k));
+            }
+            else if (S.Swell != 2 && (bt.Status == Lv.None || bt.Choice != ""))      // tự chấm thì vẫn sửa lại được nếu bấm nhầm
             {
                 var k = new StackPanel(); k.Children.Add(T("Tự kiểm pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu.", 15, Mut, false, 3, 10)); Action<Lv, string> set = (lv, h) => { SetBattery(lv, h); Go(0); };
                 k.Children.Add(Wr(Bt("Pin ổn", () => set(Lv.Pass, "Pin ổn")), Bt("Tụt nhanh", () => set(Lv.Warn, "Pin yếu, tụt nhanh")), Bt("Laptop mất pin", () => set(Lv.Warn, "Laptop không có pin")))); if (!S.KindSure || S.Desk) ((WrapPanel)k.Children[2]).Children.Add(Wr(Bt("Máy bàn, không có pin", () => set(Lv.NA, "Máy bàn, không có pin")))); p.Children.Add(Box(k));
@@ -268,7 +279,7 @@ namespace KiemDinh
             foreach (var k in StressPlan.Keys)
             {
                 var c = S.C(k); var g = new Grid { Margin = new Thickness(0, 8, 0, 8) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var m = new Border { Child = Mark(c.Shown) }; marks[k] = m; g.Children.Add(m); var t = T(c.Detail == "" ? "Chưa chạy" : c.Detail, 14, c.Status == Lv.Fail ? Red : Mut, false, 1); live[k] = t;
+                var m = new Border { Child = Mark(c.Shown) }; marks[k] = m; g.Children.Add(m); var t = T(c.Detail == "" ? "Chưa chạy" : S.Say(c), 14, c.Status == Lv.Fail ? Red : Mut, false, 1); live[k] = t;
                 var b = new ProgressBar { Height = 6, Maximum = 1, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed, Foreground = Blue }; bars[k] = b; var s = new StackPanel(); s.Children.Add(T(c.Name, 15, null, true)); s.Children.Add(t); if (c.Past != "") s.Children.Add(T("Đã lỗi ở lần chạy trước: " + c.Past, 14, Red, true, 1)); foreach (var e in c.Extra) s.Children.Add(T(e.Title, 14, Col(e.Level), true, 1)); s.Children.Add(b); Grid.SetColumn(s, 1); g.Children.Add(s);
                 string kk = k; if (!busy && c.Detail != "") { var r = Bt("Chạy lại", () => RunStress(new[] { kk }, live, bars, marks)); r.MinHeight = 34; r.FontSize = 14; r.Margin = new Thickness(12, 0, 0, 0); r.VerticalAlignment = VerticalAlignment.Top; Grid.SetColumn(r, 2); g.Children.Add(r); } rows.Children.Add(g);
             }
@@ -311,7 +322,7 @@ namespace KiemDinh
             {
                 string k = keys[idx]; now = k; x.Progress = 0; x.Live = "Đang chuẩn bị"; live[k].Foreground = Ink; bars[k].Visibility = Visibility.Visible;
                 await Task.Run(() => StressPlan.RunOne(S, k, StressPlan.Sec(k, lv), x)); now = ""; done += StressPlan.Sec(k, lv);
-                var c = S.C(k); bars[k].Visibility = Visibility.Collapsed; live[k].Text = c.Detail; live[k].Foreground = c.Status == Lv.Fail ? Red : Mut; marks[k].Child = Mark(c.Shown); SaveQuiet();
+                var c = S.C(k); bars[k].Visibility = Visibility.Collapsed; live[k].Text = S.Say(c); live[k].Foreground = c.Status == Lv.Fail ? Red : Mut; marks[k].Child = Mark(c.Shown); SaveQuiet();
             }
             }
             catch (Exception e) { Program.Log(e); }
