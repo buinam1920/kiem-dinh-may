@@ -461,7 +461,7 @@ namespace KiemDinh
             if (e.Bsod > 0) F.Add(new Finding(Lv.Warn, "Lịch sử lỗi", "Có " + e.Bsod + " lần màn hình xanh", "Trong 30 ngày gần đây. Hỏi rõ người bán."));
             if (e.Power >= 2) F.Add(new Finding(Lv.Warn, "Lịch sử lỗi", "Có " + e.Power + " lần mất nguồn đột ngột", "Có thể do giữ nút nguồn để tắt, hoặc nguồn yếu, quá nhiệt."));
             if (e.Bad == 0 && e.Days >= 3 && e.WheaFatal + e.WheaFixed + e.Gpu + e.Bsod == 0 && e.Power < 2)
-                F.Add(new Finding(Lv.Pass, "Lịch sử lỗi", "Nhật ký Windows sạch", "Xem được " + Math.Round(Math.Min(30, e.Days)) + " ngày gần nhất."));
+                F.Add(new Finding(e.Power == 1 ? Lv.Info : Lv.Pass, "Lịch sử lỗi", e.Power == 1 ? "Có 1 lần mất nguồn, chưa đủ để kết luận là lỗi" : "Nhật ký Windows sạch", "Xem được " + Math.Round(Math.Min(30, e.Days)) + " ngày gần nhất."));
         }
 
         static void Ownership(Session s, ManagementBaseObject cs)

@@ -4,6 +4,7 @@
 - App đã dùng được: một file `dist/KiemDinhMay.exe`, mở thẳng từ USB, 10 bước từ quét cấu hình đến kết luận.
 - Điểm từng vòng hội đồng nằm ở bảng bên dưới, thay đổi của từng vòng ở `docs/hoi-dong.md`.
 - Sau vòng 23 đã làm đẹp giao diện (`Style.xaml`, `Ui.cs`, `Manual.cs`): chỉ đổi hình thức, không đổi cách chấm.
+- **Vòng 29: cả 3/3 model hài lòng, không còn lỗi nặng.** Sau đó chỉ sửa thêm vài lỗi nhỏ các model nêu, chưa đưa chấm lại.
 - Vòng 24 đến 27 chủ yếu sửa phần theo dõi sạc. `ChargeWatch` đã viết gọn lại sau vòng 27, không nên vá thêm khi chưa thử pin thật.
 
 ## Làm gì tiếp, theo thứ tự
@@ -51,6 +52,7 @@ Máy dùng để viết app (Intel HD 620, không pin, không quyền Admin) kh�
 | 26 | 9.6 có | 9.4 không | 9.7 có |
 | 27 | 9.6 có | 9.4 không | 9.7 có |
 | 28 | 9.6 có | 9.4 không | 9.7 có |
+| 29 | 9.6 có | 9.6 có | 9.7 có |
 
 ## Cần để ý khi thử pin thật
 - Pin tụt dần trong khi Windows vẫn báo "đang nạp", rồi nhích lên 1%: app có thể hiện xanh nhầm. Chỉ sửa nếu gặp thật.

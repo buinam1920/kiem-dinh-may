@@ -19,3 +19,4 @@ pin tut khi cam, da cham tot: Mua được nếu giảm giá | Đã kiểm tra �
 30% cam chua nap, 5 giay: luu loi=0
   12 giay: luu loi=1
   pin phong: con khuyen thu sac=0
+98% rut cam, nhan dien: Đã làm hết các mục kiểm được và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test. Lưu ý: pin gần đầy nên chưa thấy sạc nạp vào pin.

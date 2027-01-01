@@ -210,7 +210,7 @@ cw '  3 nhip' @(@(0,0,45),@(1,0,45),@(1,0,45),@(1,0,45)); cw '  7 nhip' @(@(0,0,
 
 "---- vong 26"
 cw 'sac tot roi ngung, pin tut 70 con 68' @(@(0,0,70),@(1,8,70),@(1,0,69),@(1,0,68)); cw '  moi tut 1%' @(@(0,0,70),@(1,8,70),@(1,0,69)); cw '  nap lai' @(@(0,0,70),@(1,8,70),@(1,0,69),@(1,0,68),@(1,8,68)); cw 'khong nap, tut dan' @(@(1,0,70),@(1,0,69),@(1,0,68))
-$s=New-Object KiemDinh.Session; foreach($c in $s.Checks){$c.Status='Pass'}; $s.ScanFindings.Add((fd 'Warn' 'BIOS' 'Windows báo máy có mật khẩu BIOS' $false)); "mat khau BIOS: " + $s.Judge().Title + ' | ' + $s.Judge().Text
+$s=New-Object KiemDinh.Session; foreach($c in $s.Checks){$c.Status='Pass'}; $s.ScanFindings.Add((fd 'Warn' 'BIOS' 'Windows báo máy có mật khẩu BIOS' $false)); "mat khau BIOS: " + $s.Judge().Title + ' | ' + $s.Judge().Text; $s.C('disk').Status='None'; "  con thieu o cung: " + $s.Judge().Title + ' | ' + $s.Judge().Text
 
 "---- vong 27"
 cw 'pin 96%, rut cam, khong nap' @(@(0,0,96),@(1,0,95)); cw '99% tut dan con 94%' @(@(0,0,99),@(1,0,98),@(1,0,97),@(1,0,96),@(1,0,95),@(1,0,94)); cw 'Windows bao tre 1 nhip' @(@(0,0,79),@(1,0,80),@(1,0,78))

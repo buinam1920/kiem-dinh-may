@@ -337,3 +337,11 @@ Round 28 scores were Opus 9.6 (có), GPT 9.4 (không, one P1), Gemini 9.7 (có).
 Open, for the user to decide: with a write-protected USB, reports fall back to the TEMP folder of the inspected PC, which the home page says. Known and listed in docs/TIEP-TUC.md. Recorded for real-hardware testing, not patched: a level that falls while Windows still says "charging" and then rises 1%.
 `Carry` was not touched. Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin, a 4 GB machine, a machine with a BIOS password.
 Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.
+
+# Closed after round 29
+Round 29 scores were Opus 9.6 (có), GPT 9.6 (có), Gemini 9.7 (có): 3/3, no P0/P1. Only the P2 items were fixed afterwards, and these fixes were not reviewed again:
+- With a BIOS password and checks still missing, the verdict also says to settle the password before paying, and the list heading is "Cần chú ý".
+- Charger accepted only because the battery is nearly full: the verdict notes that charging was not seen.
+- Exactly one power loss in 30 days is shown as neutral information, not as a clean log.
+- Swollen battery: a stored charging fault stays listed, without the advice to try another charger, so the report has no unexplained "Chú ý".
+Kept: the slow 7-tick case in `tests/sac.ps1`, because it is the only one that checks the page itself. Next step is real hardware, not another round.

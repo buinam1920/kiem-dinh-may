@@ -176,7 +176,7 @@ namespace KiemDinh
                 {
                     Native.POWER q; if (!Native.GetSystemPowerStatus(out q)) q.AC = q.Flag = q.Pct = 255; string n = S.PlugNote(q.Flag, q.Pct); cw.Keep = n != ""; pow.Text = cw.Feed(q.AC, q.Flag, q.Pct);
                     hint.Text = cw.Wait ? "Cứ để sạc cắm yên." : n == "" ? "Rút sạc ra rồi cắm lại. Lay nhẹ đầu sạc xem có chập chờn không." : n + (q.Pct >= 95 || q.Flag == 255 || cw.Ok ? "" : " Cứ cắm sạc vài phút, % pin phải tăng.");
-                    if (cw.Pass) S.Charged = true; else if (cw.Lost) S.Charged = false; pow.Foreground = cw.Bad ? Red : cw.Good ? Grn : Ink;
+                    if (cw.Pass) { S.Charged = true; S.ChargeFull = !cw.Ok; } else if (cw.Lost) S.Charged = false; pow.Foreground = cw.Bad ? Red : cw.Good ? Grn : Ink;
                     var bad = S.C("ports").Extra;      // lỗi sạc đã thấy thì phải vào kết luận, chỉ gỡ khi thấy pin nạp lại
                     if (cw.Sure && bad.Count == 0) { bad.Add(new Finding(Lv.Warn, "Sạc", "Cắm sạc mà pin không nạp hoặc vẫn tụt", "App đã thấy lúc kiểm. Thử sạc khác, tính tiền thay sạc hoặc pin.")); Nav(); } else if (cw.Ok && bad.Count > 0) { bad.Clear(); Nav(); }
                 }

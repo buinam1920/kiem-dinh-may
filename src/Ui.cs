@@ -220,7 +220,7 @@ namespace KiemDinh
             if (!s.Desk && s.Bats > 0 && s.Bats < old.Bats) s.ScanFindings.Add(new Finding(Lv.Warn, "Pin", "Một viên pin biến mất giữa chừng", "Lần quét trước có " + old.Bats + " viên, lần này còn " + s.Bats + ". Pin lỏng, chết hoặc vừa bị tháo.") { Keep = true });
             if (s.Bats == 0) s.Bats = old.Bats; if (s.Best < 0 || old.Best > 0 && old.Best < s.Best) s.Best = old.Best;
             if (s.Desk) s.Specs.RemoveAll(r => r.K == "Pin");      // số liệu của bộ lưu điện
-            s.Started = old.Started; s.Price = old.Price; s.Charged = old.Charged; s.NeedCharge = old.NeedCharge; s.Swell = old.Swell;
+            s.Started = old.Started; s.Price = old.Price; s.Charged = old.Charged; s.ChargeFull = old.ChargeFull; s.NeedCharge = old.NeedCharge; s.Swell = old.Swell;
         }
 
         // Người dùng tự chấm pin; nếu Windows không biết loại máy thì câu trả lời này cũng cho biết đó là laptop hay máy bàn
@@ -366,7 +366,7 @@ namespace KiemDinh
         {
             var v = S.Judge(); var p = Page("Kết luận", ""); var l = new StackPanel(); l.Children.Add(T(v.Title, 30, Col(v.Level), true)); l.Children.Add(T(v.Text, 16, null, false, 4)); var bx = Tone(Box(l), v.Level); bx.BorderThickness = new Thickness(2); p.Children.Add(bx);
             var bad = S.AllFindings().Where(f => f.Level == Lv.Fail || f.Level == Lv.Warn).OrderByDescending(f => f.Level).ToList();
-            if (bad.Count > 0) { l = new StackPanel(); l.Children.Add(T(v.Level == Lv.Fail ? "Lý do" : v.Title == "Khoan trả tiền" ? "Cần chú ý" : "Dùng để trả giá", 17, null, true, 0, 4)); foreach (var f in bad) l.Children.Add(FindingRow(f.Level, f.Title, f.Detail)); p.Children.Add(Box(l)); }
+            if (bad.Count > 0) { l = new StackPanel(); l.Children.Add(T(v.Level == Lv.Fail ? "Lý do" : bad.Any(f => f.Cat == "BIOS") ? "Cần chú ý" : "Dùng để trả giá", 17, null, true, 0, 4)); foreach (var f in bad) l.Children.Add(FindingRow(f.Level, f.Title, f.Detail)); p.Children.Add(Box(l)); }
             if (v.Missing.Count > 0)
             {
                 l = new StackPanel(); l.Children.Add(T("Chưa kiểm tra", 17, null, true, 0, 8)); var w = new WrapPanel();

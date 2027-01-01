@@ -260,6 +260,7 @@ sac tot roi ngung, pin tut 70 con 68 -> Bad Sure Lost
   nap lai -> Ok Good Pass
 khong nap, tut dan ->
 mat khau BIOS: Khoan trả tiền | Đã kiểm tra đủ, không có lỗi nặng, nhưng có 1 điểm cần chú ý. Phải rõ mật khẩu BIOS rồi mới trả tiền.
+  con thieu o cung: Chưa kiểm tra đủ | Còn 1 mục chưa kiểm tra, và có 1 cảnh báo. Chưa nên trả tiền. Phải rõ mật khẩu BIOS rồi mới trả tiền. Chỉ còn phần ổ cứng, cần quyền Admin. Người bán không cho thì coi như chưa biết ổ tốt hay hỏng, hãy tính sẵn tiền thay ổ.
 ---- vong 27
 pin 96%, rut cam, khong nap -> Full Pass
 99% tut dan con 94% -> Bad Sure Lost

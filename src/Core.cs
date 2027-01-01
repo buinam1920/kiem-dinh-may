@@ -147,7 +147,7 @@ namespace KiemDinh
             return pct < 20 ? "Pin đang gần cạn (" + pct + "%). Sạc được 20% rồi hãy rút sạc để thử." : "";
         }
         public const string NoBat = "Laptop không có pin";
-        public bool Charged, NeedCharge;      // đã thử sạc đạt; máy có pin nên phải thử sạc
+        public bool Charged, ChargeFull, NeedCharge;      // đã thử sạc đạt; máy có pin nên phải thử sạc
         public int Bats;               // số viên pin Windows thấy
         public string Late = "";       // card rời hiện ra sau khi quét: phải quét lại mới được test tiếp
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
@@ -182,6 +182,7 @@ namespace KiemDinh
             l.AddRange(Carry);
             l.AddRange(ScanFindings);
             var port = C("ports"); if (NeedCharge && !Charged && !Desk && Swell != 2 && port.Done && port.Status != Lv.Fail && port.Extra.Count == 0) l.Add(new Finding(Lv.Info, "Sạc", "Chưa thử được sạc pin", "App chưa thấy % pin tăng khi cắm sạc, hoặc chưa thử rút ra cắm lại.") { Limit = true });
+            if (Charged && ChargeFull && !Desk && Swell != 2 && port.Status == Lv.Pass) l.Add(new Finding(Lv.Info, "Sạc", "Pin gần đầy nên chưa thấy sạc nạp vào pin", "Máy có nhận điện từ sạc.") { Limit = true });
             const string stop = "Ngừng sạc và ngừng dùng máy. Chỉ xem tiếp khi đã thay pin."; bool puff = C("body").Choice.StartsWith("Pin phồng");
             if (Swell == 2 && !puff) l.Add(new Finding(Lv.Fail, "Pin", "Pin bị phồng, có nguy cơ cháy nổ", stop));
             foreach (var c in Checks)
@@ -194,7 +195,7 @@ namespace KiemDinh
                     l.Add(new Finding(c.Status, c.Name, t, d));
                 }
                 if (c.Past != "" && c.Status != Lv.Fail) l.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần chạy trước", c.Past + " Lỗi lúc có lúc không vẫn là lỗi phần cứng."));
-                if (Swell != 2 || c.Key != "ports") l.AddRange(c.Extra);      // pin phồng: không khuyên thử sạc nữa
+                l.AddRange(Swell == 2 && c.Key == "ports" ? c.Extra.Select(x => new Finding(x.Level, x.Cat, x.Title, "App đã thấy lúc kiểm.")) : c.Extra);      // pin phồng: không khuyên thử sạc nữa
             }
             return l;
         }
@@ -209,6 +210,7 @@ namespace KiemDinh
             v.Missing = Missing();
             bool started = Checks.Any(c => c.Done && c.Key != "smart" && c.Key != "battery");
             bool blind = C("smart").Choice == "Không xem được"; string all = blind || f.Any(x => x.Limit) ? "Đã làm hết các mục kiểm được" : "Đã kiểm tra đủ";
+            bool pass = f.Any(x => x.Cat == "BIOS" && x.Level == Lv.Warn); const string bios = " Phải rõ mật khẩu BIOS rồi mới trả tiền.";
             if (v.Fails > 0)
             {
                 v.Level = Lv.Fail; v.Title = "Không nên mua";
@@ -223,14 +225,14 @@ namespace KiemDinh
             {
                 v.Level = v.Warns > 0 ? Lv.Warn : Lv.Info;
                 v.Title = started ? "Chưa kiểm tra đủ" : (v.Warns > 0 ? "Quét nhanh: có điểm cần chú ý" : "Quét nhanh: chưa thấy lỗi");
-                v.Text = "Còn " + v.Missing.Count + " mục chưa kiểm tra" + (v.Warns > 0 ? ", và có " + v.Warns + " cảnh báo" : "") + ". Chưa nên trả tiền.";
+                v.Text = "Còn " + v.Missing.Count + " mục chưa kiểm tra" + (v.Warns > 0 ? ", và có " + v.Warns + " cảnh báo" : "") + ". Chưa nên trả tiền." + (pass ? bios : "");
                 if (!Util.IsAdmin() && v.Missing.All(c => c.Key == "smart" || c.Key == "disk")) v.Text += " Chỉ còn phần ổ cứng, cần quyền Admin. Người bán không cho thì coi như chưa biết ổ tốt hay hỏng, hãy tính sẵn tiền thay ổ.";
                 else if (Util.IsAdmin() && v.Missing.Count == 1 && v.Missing[0].Key == "disk" && v.Missing[0].Detail != "" && !v.Missing[0].Detail.StartsWith("Đã dừng")) v.Text += " Máy này không cho đọc thử ổ cứng, chạy lại thường cũng không khác. Hãy tính sẵn tiền thay ổ.";
             }
             else if (v.Warns > 0)
             {
-                bool pass = f.Any(x => x.Cat == "BIOS" && x.Level == Lv.Warn); v.Level = Lv.Warn; v.Title = pass ? "Khoan trả tiền" : "Mua được nếu giảm giá";
-                v.Text = all + (blind ? ", chưa thấy lỗi nặng nhưng CHƯA biết sức khỏe ổ cứng. Hãy tính sẵn tiền thay ổ. Có " : ", không có lỗi nặng, nhưng có ") + v.Warns + (pass ? " điểm cần chú ý. Phải rõ mật khẩu BIOS rồi mới trả tiền." : " điểm nên dùng để trả giá.");
+                v.Level = Lv.Warn; v.Title = pass ? "Khoan trả tiền" : "Mua được nếu giảm giá";
+                v.Text = all + (blind ? ", chưa thấy lỗi nặng nhưng CHƯA biết sức khỏe ổ cứng. Hãy tính sẵn tiền thay ổ. Có " : ", không có lỗi nặng, nhưng có ") + v.Warns + (pass ? " điểm cần chú ý." + bios : " điểm nên dùng để trả giá.");
             }
             else
             {
