@@ -102,8 +102,17 @@ namespace KiemDinh
         }
         public double Best = -1;       // % của viên pin khỏe nhất, -1: không đọc được
         // pin không đủ giữ máy: rút sạc là tắt ngay, mất hết kết quả đang làm
-        public bool WeakBat { get { var b = C("battery"); return Best >= 0 && Best < 15 || b.Head == Scanner.DeadBat || b.Extra.Any(f => f.Title == Scanner.DeadBat); } }
-        public const string KeepPlug = "Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.";
+        public bool WeakBat { get { var b = C("battery"); return b.Choice != "Pin ổn" && (Best >= 0 && Best < 15 || b.Head == Scanner.DeadBat || b.Extra.Any(f => f.Title == Scanner.DeadBat)); } }
+        // Mọi chỗ định bảo người dùng rút sạc đều hỏi ở đây trước. Rỗng: rút được
+        public string KeepPlug { get { Native.POWER p; bool ok = Native.GetSystemPowerStatus(out p); return PlugNote(ok ? p.Flag : 255, ok ? p.Pct : 255); } }
+        public string PlugNote(int flag, int pct)
+        {
+            string h = C("battery").Head; if (h == NoBat || h == "Laptop không nhận pin") return "Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.";
+            if (flag != 255 && (flag & 128) != 0) return "Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.";
+            if (WeakBat) return "Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.";
+            return pct < 20 ? "Pin đang gần cạn (" + pct + "%). Sạc lên trên 30% rồi hãy rút sạc để thử." : "";
+        }
+        public const string NoBat = "Laptop không có pin";
         public int Bats;               // số viên pin Windows thấy
         public string Late = "";       // card rời hiện ra sau khi quét: phải quét lại mới được test tiếp
         public string HiddenGpu = "";  // card có trong máy nhưng bị tắt, thiếu driver
@@ -130,7 +139,7 @@ namespace KiemDinh
         public Check C(string key) { return Checks.First(c => c.Key == key); }
 
         // pin phồng thì không được hiện bất kỳ lời khuyên nào bảo cắm sạc hay dùng pin
-        public string Say(Check c) { if (c.Key == "battery" && IsLaptop && Swell != 2 && WeakBat) return (c.Detail + " " + KeepPlug).Trim(); return Swell == 2 || c.Hint == "" || c.Key == "battery" && !IsLaptop ? c.Detail : (c.Detail + " " + c.Hint).Trim(); }
+        public string Say(Check c) { if (c.Key == "battery" && IsLaptop && Swell != 2 && (WeakBat || c.Hint != "")) { string k = KeepPlug; return (c.Detail + " " + (k != "" ? k : c.Hint)).Trim(); } return Swell == 2 || c.Hint == "" || c.Key == "battery" && !IsLaptop ? c.Detail : (c.Detail + " " + c.Hint).Trim(); }
 
         public List<Finding> AllFindings()
         {

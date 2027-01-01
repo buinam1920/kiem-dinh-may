@@ -260,7 +260,7 @@ namespace KiemDinh
         {
             var g = new Guid("645967A4-1392-4310-A798-8053CE3E93FD"); IntPtr a3;
             if (Marshal.QueryInterface(ad, ref g, out a3) < 0) return ulong.MaxValue;
-            try { ulong* i = stackalloc ulong[4]; return F<DMemInfo>(a3, 14)(a3, 0, 0, i) < 0 || i[0] == 0 ? ulong.MaxValue : (i[0] > i[1] ? i[0] - i[1] : 0); } finally { Marshal.Release(a3); }
+            try { ulong* i = stackalloc ulong[4]; return F<DMemInfo>(a3, 14)(a3, 0, 0, i) < 0 ? ulong.MaxValue : (i[0] > i[1] ? i[0] - i[1] : 0); } finally { Marshal.Release(a3); }
         }
 
         // ---------------- VRAM: ghi kín rồi đọc lại toàn bộ ----------------
