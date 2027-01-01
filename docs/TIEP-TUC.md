@@ -3,6 +3,7 @@
 ## Đang ở đâu
 - App đã dùng được: một file `dist/KiemDinhMay.exe`, mở thẳng từ USB, 10 bước từ quét cấu hình đến kết luận.
 - Đã qua 23 vòng hội đồng. Hai trên ba người chấm đã hài lòng, người thứ ba (Astra) hết lượt dùng nên chưa chấm từ vòng 21.
+- Sau vòng 23 đã làm đẹp giao diện (`Style.xaml`, `Ui.cs`, `Manual.cs`): chỉ đổi hình thức, không đổi chữ hay cách chấm. Hội đồng chưa xem bản này.
 - Các góp ý của vòng 23 đã sửa xong, `tests/chay.ps1` đúng hết. Người dùng yêu cầu tạm dừng ở đây.
 
 ## Làm gì tiếp, theo thứ tự
@@ -45,11 +46,13 @@ Máy dùng để viết app (Intel HD 620, không pin, không quyền Admin) kh�
 | 21 | 9.4 không | không có điểm (hết lượt) | 9.8 có |
 | 22 | 9.4 không | chưa chạy | 9.7 có |
 | 23 | 9.6 có | chưa chạy | 9.7 có |
+| 24 | chưa chạy | 9.4 không | chưa chạy |
 
 ## Đã cân nhắc và không làm
 - Báo BitLocker: người mua thường cài lại Windows.
 - Giữ toàn bộ kết quả khi mở lại bằng quyền Admin: app chỉ nhắc nên mở Admin từ đầu.
 - Tự xóa "pin phồng" khi quét lại thấy máy bàn: đó là điều người dùng tận mắt thấy, có nút "Tôi bấm nhầm".
+- Thêm thư viện giao diện: HandyControl là thư viện duy nhất trong số đã xem ghi rõ chạy được .NET 4.6, nhưng là DLL ngoài. WPF UI, ModernWpf 1.x, MaterialDesign, MahApps bản mới đều cần 4.6.2. Tự viết kiểu trong `Style.xaml` là đủ.
 - Chữ ký số: tốn tiền, nên Windows có thể cảnh báo khi mở lần đầu.
 
 ## Kiểm tra lại sau khi sửa

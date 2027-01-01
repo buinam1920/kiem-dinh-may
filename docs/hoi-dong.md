@@ -272,3 +272,22 @@ Round 23 scores were Opus 9.6 (có), Gemini 9.7 (có). The third reviewer has no
 - `NeedCharge` stores only the hardware fact (a battery is present, or the power status is unknown). `AllFindings()` applies the desktop and swelling conditions, so correcting a wrong "Máy bàn" answer brings the note back.
 - "Sạc hoạt động đúng" and the green colour are shown only while on the charger. "% pin phải tăng" is not shown at 95% or more.
 Re-verified with `tests/chay.ps1`: all parts match, all injected faults detected.
+
+# Visual refresh after round 23
+Presentation only: no change to wording, checks or verdict logic.
+- `Style.xaml` now also styles progress bars, text boxes, radio buttons and vertical scroll bars. Buttons have hover/pressed overlays and a keyboard-only focus outline.
+- The step list shows the number in a circle, replaced by the result mark once the step has a result.
+- Swollen battery, "Nên mở bằng quyền Admin" and the final verdict use a tinted card. Same colours as before, always with text.
+- On the scan page the Admin button sits in the same row as "Quét lại".
+Re-verified with `tests/chay.ps1`: all parts match, all injected faults detected. Screenshots in `dist/anh` are from this version. Also checked at the minimum window size (800 x 520).
+
+# Round 24
+Only the GPT reviewer ran: 9.4 (không, two P1, one P2). All three findings were confirmed in the source and fixed:
+- `ChargeWatch.Ok` now belongs to the current plug-in. Unplugging clears it; after replugging it needs "charging" or at least 95%. Plugged in again but not charging for 3 ticks also clears `Session.Charged`. Unplugging alone does not, so a proven charger stays proven.
+- `ChargeWatch.Keep` is set whenever `PlugNote` has something to say; the advice to drain the battery below 50% is then left out.
+- The hint under the charging line is refreshed on every tick, so its percentage matches.
+No rule was added to `Carry`. New cases in `tests/logic.ps1` ("vong 24") and `tests/sac.ps1`.
+
+# Round 25
+Round 24 fixes and the visual refresh above are new. Re-verified with `tests/chay.ps1 -Anh`: all parts match, all injected faults detected, screenshots regenerated. Not testable here: AMD/NVIDIA hardware, a real battery or charger, a real microphone, admin.
+Verify, look for regressions, list only remaining REAL problems. "HÀI LÒNG: có" if no P0/P1 remains.

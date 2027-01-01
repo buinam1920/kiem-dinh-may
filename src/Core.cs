@@ -54,19 +54,19 @@ namespace KiemDinh
     // Theo dõi việc sạc ở trang Cổng. Chỉ tin khi Windows báo đang nạp (hoặc pin đã đầy): nhận nguồn mà pin không nạp thì chưa chứng minh được gì
     public class ChargeWatch
     {
-        bool ac, bat; int low = -1, idle; public bool Ok;
+        bool bat; int low = -1, idle; public bool Ok;      // Ok: của lượt cắm hiện tại, rút ra là phải chứng minh lại
+        public bool Keep;      // máy không nên rút sạc: đừng khuyên xả pin
         public bool Bad;      // pin thấp mà không nạp
-        public bool Lost { get { return idle >= 3; } }      // kéo dài vài nhịp, không phải lúc vừa cắm
+        public bool Lost { get { return idle >= 3; } }      // không nạp kéo dài vài nhịp, không phải lúc vừa cắm
         public string Feed(int line, int flag, int pct)
         {
             bool on = line == 1, fill = on && flag != 255 && (flag & 8) != 0, top = on && pct >= 95 && pct <= 100; Bad = on && flag != 255 && !fill && pct < 50;
-            idle = Bad ? idle + 1 : 0; if (Lost) { ac = Ok = false; low = -1; }
-            if (line == 0) { bat = true; low = -1; }
-            if (fill || top) ac = true;
+            if (line == 0) { bat = true; Ok = false; low = -1; }
+            if (bat && (fill || top)) Ok = true;
             if (fill && pct <= 100) { if (low >= 0 && pct > low) Ok = true; if (low < 0 || pct < low) low = pct; }
-            if (ac && bat) Ok = true;
+            idle = Bad || bat && on && flag != 255 && !fill && !Ok ? idle + 1 : 0; if (Lost) { Ok = false; low = -1; }
             return (on ? "Đang cắm sạc" : line == 0 ? "Đang dùng pin" : "Không rõ có cắm sạc không") + ", pin " + (pct > 100 ? "?" : pct.ToString()) + "%" + (Bad ? ". Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu"
-                : fill ? ", đang nạp" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc" : "") + (Ok && on && !Bad ? ". Sạc hoạt động đúng" : "");
+                : fill ? ", đang nạp" : on && !top && !Ok ? ". Có điện vào nhưng pin chưa nạp" + (Keep ? "" : ". Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc") : "") + (Ok && on && !Bad ? ". Sạc hoạt động đúng" : "");
         }
     }
 

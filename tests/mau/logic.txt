@@ -9,13 +9,13 @@ dung cpu: None Đã dừng giữa chừng.
 rel bus11 m4 wear=0 re=0 wr=0 -> Warn nowear=True | không rõ tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
 rel bus11 m4 wear=0 re=12 wr=0 -> Fail nowear=False | không rõ tuổi thọ, chạy 500 giờ, 12 lỗi đọc ghi không sửa được.
 rel bus11 m4 wear= re=12 wr= -> Fail nowear=False | không rõ tuổi thọ, chạy 500 giờ, 12 lỗi đọc ghi không sửa được.
-rel bus11 m4 wear= re=0 wr=0 -> None nowear=False | 
+rel bus11 m4 wear= re=0 wr=0 -> None nowear=False |
 rel bus11 m4 wear=30 re=0 wr=0 -> Pass nowear=False | còn 70% tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
 rel bus11 m4 wear=85 re=0 wr=0 -> Warn nowear=False | còn 15% tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
 rel bus17 m4 wear=0 re=0 wr=0 -> Pass nowear=False | còn 100% tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
 rel bus8 m4 wear=0 re=0 wr=0 -> Warn nowear=True | không rõ tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
 rel bus11 m3 wear= re=0 wr=0 -> Pass nowear=False | chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
-rel bus11 m3 wear= re= wr= -> None nowear=False | 
+rel bus11 m3 wear= re= wr= -> None nowear=False |
 rel bus11 m3 wear= re= wr=2 -> Fail nowear=False | chạy 500 giờ, 2 lỗi đọc ghi không sửa được.
 cau hinh nhu cu: match=Pass
 cau hinh doi: match=None
@@ -108,7 +108,7 @@ pin phong: Còn giữ được 50 / 50 Wh. Số liệu như pin mới tinh, có 
 UPS quet lai con dong pin: 0
 ---- vong 11
 rel bus11 m4 wear=95 re= wr=0 -> Warn nowear=False | còn 5% tuổi thọ, chạy 500 giờ, không rõ số lỗi đọc.
-rel bus11 m4 wear=50 re= wr=0 -> None nowear=False | 
+rel bus11 m4 wear=50 re= wr=0 -> None nowear=False |
 rel bus17 m4 wear=95 re= wr= -> Warn nowear=False | còn 5% tuổi thọ, chạy 500 giờ, không rõ số lỗi đọc.
 rel bus11 m4 wear=95 re=0 wr=0 -> Warn nowear=False | còn 5% tuổi thọ, chạy 500 giờ, 0 lỗi đọc ghi không sửa được.
 A+B, rong, A: Ổ cứng biến mất giữa chừng: B
@@ -157,8 +157,8 @@ rel bus17 m4 wear=5 re=0 wr= -> Pass nowear=False | còn 95% tuổi thọ, chạ
 ---- vong 16
 pin [22500 0] -> Warn | Pin chai nặng, còn 45% | Còn giữ được 22 / 50 Wh, 9 lần sạc. Nên tính tiền thay pin khi trả giá. Mới đọc được 1/2 viên pin. | Rút sạc dùng thử vài phút, xem pin tụt nhanh không.
 pin [0 48000] -> None | Chưa đọc được hết các viên pin | Còn giữ được 48 / 50 Wh, 9 lần sạc. Mới đọc được 1/2 viên pin. | Rút sạc dùng thử vài phút, xem pin tụt nhanh không.
-pin [0 0] -> Warn | Pin có thể đã chết | Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá. | 
-pin [48000 47000] -> Pass | Pin tốt, còn 94% | Còn giữ được 48 / 50 Wh, 9 lần sạc. Còn giữ được 47 / 50 Wh, 9 lần sạc. | 
+pin [0 0] -> Warn | Pin có thể đã chết | Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá. |
+pin [48000 47000] -> Pass | Pin tốt, còn 94% | Còn giữ được 48 / 50 Wh, 9 lần sạc. Còn giữ được 47 / 50 Wh, 9 lần sạc. |
 HDD wear rac: Pass worn=False
 tung loi: Lần này chưa thấy lỗi | Không nên mua
 doi thu tu cau hinh: match=Pass
@@ -171,27 +171,27 @@ hai vien, mot chet -> None Chưa đọc được hết các viên pin | Warn M�
 truoc chai, sau thieu -> None Chưa đọc được hết các viên pin | Info Còn 1 viên pin chưa đọc được;Warn Pin chai nặng, còn 50%
 tu cham Pin on, quet lai -> Pass Pin ổn | Info Còn 1 viên pin chưa đọc được
 ket luan: Đạt, có thể mua | Đã làm hết các mục kiểm được và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test. Lưu ý: còn 1 viên pin chưa đọc được.
-truoc thieu, sau du -> Pass Pin tốt, còn 94% | 
+truoc thieu, sau du -> Pass Pin tốt, còn 94% |
 hai o: Ổ đọc chậm bất thường: SSD 500GB;Ổ đọc chậm bất thường: SSD 250GB (lần chạy trước)
 nhiet khong trung: 1
 vua chay da dung: full=False
 chay 4 giay: full=True
 ---- vong 18
-mot pin chet -> Warn Pin có thể đã chết | 
+mot pin chet -> Warn Pin có thể đã chết |
     tieu de=Pin có thể đã chết |  | Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá.
-truoc tot, sau chet -> Warn Pin có thể đã chết | 
+truoc tot, sau chet -> Warn Pin có thể đã chết |
     tieu de=Pin có thể đã chết |  | Windows thấy viên pin nhưng dung lượng sạc đầy là 0. Nên tính tiền thay pin khi trả giá.
-thieu truong: 
+thieu truong:
 hai vien, mot thieu truong -> None Chưa đọc được hết các viên pin | Info Còn 1 viên pin chưa đọc được
     tieu de=Chưa đọc được hết các viên pin |  | Còn giữ được 45 / 50 Wh. Mới đọc được 1/2 viên pin.
 Pin on, powercfg loi -> Pass Pin ổn | Info Còn 1 viên pin chưa đọc được
     tieu de=Pin ổn |  | Còn giữ được 48 / 50 Wh, 9 lần sạc. Mới đọc được 1/2 viên pin.
-roi mat 1 vien -> Pass Pin tốt, còn 96% | 
+roi mat 1 vien -> Pass Pin tốt, còn 96% |
     tieu de=Pin tốt, còn 96% | Một viên pin biến mất giữa chừng | Còn giữ được 48 / 50 Wh, 9 lần sạc.
     quet them: 1
 chet 1, tu cham on -> Pass Pin ổn | Warn Một viên pin có thể đã chết
     tieu de=Dùng thử pin ổn |  | Còn giữ được 48 / 50 Wh, 9 lần sạc. Mới đọc được 1/2 viên pin.
-bo luu dien -> NA Máy bàn, không có pin | 
+bo luu dien -> NA Máy bàn, không có pin |
     tieu de=Máy bàn, không có pin |  | Còn giữ được 48 / 50 Wh, 9 lần sạc. Mới đọc được 1/2 viên pin.
 cam bien 2 card trung ten: ok
 ---- vong 19
@@ -208,16 +208,16 @@ pin 90% -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc lên trên 30% r
 pin 2% -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
 0/0 -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
 0/0 roi cham Pin on -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc lên trên 30% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: []
-   noi: 
+   noi:
 cham mat pin -> du dien: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | 3%: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | khong pin: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.] | khong ro: [Máy không có pin: đừng rút sạc, máy sẽ tắt ngay.]
 95% roi 0/0 -> None Khong doc duoc | Info Lần quét trước: Pin tốt, còn 95%
    ket luan: Quét nhanh: chưa thấy lỗi
   rut sac -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
-0/0 roi 92% -> Pass Pin tốt, còn 92% | 
+0/0 roi 92% -> Pass Pin tốt, còn 92% |
   rut sac -> du dien: [] | 3%: [Pin đang gần cạn (3%). Sạc lên trên 30% rồi hãy rút sạc để thử.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: []
 2% roi 92% -> Pass Pin tốt, còn 92% | Warn Pin chai nặng, còn 2%
   rut sac -> du dien: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | 3%: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.] | khong pin: [Windows không thấy pin. Nếu đây là laptop thì đừng rút sạc, máy có thể tắt ngay.] | khong ro: [Đừng rút sạc khi đang kiểm tra, máy có thể tắt ngay. Làm xong hết rồi hãy rút thử: tắt ngay là pin hỏng.]
-95% roi powercfg loi -> Pass Pin tốt, còn 95% | 
+95% roi powercfg loi -> Pass Pin tốt, còn 95% |
 ---- vong 21
 pin 8% ket, khong nap -> ok=False bad=True | Đang cắm sạc, pin 8%. Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu
 pin 8% dang nap, chua tang -> ok=False bad=False | Đang cắm sạc, pin 8%, đang nạp
@@ -237,13 +237,18 @@ thap khong nap, nhich 1%, rut -> ok=False bad=False | Đang dùng pin, pin 41%
 30-31 dang nap roi ngung lau -> ok=False bad=True | Đang cắm sạc, pin 31%. Pin thấp mà không nạp: có thể hỏng sạc, hỏng pin hoặc sạc yếu
 30-31 roi ngung 1 nhip -> ok=True bad=False | Đang cắm sạc, pin 31%, đang nạp. Sạc hoạt động đúng
 79-80 roi hang gioi han -> ok=True bad=False | Đang cắm sạc, pin 80%. Sạc hoạt động đúng
-sac tot roi rut ra -> ok=True bad=False | Đang dùng pin, pin 60%
-chua cham -> 
+sac tot roi rut ra -> ok=False bad=False | Đang dùng pin, pin 60%
+chua cham ->
 cham tot, chua sac -> Chưa thử được sạc pin
-sau do sac dat -> 
-khong nhan sac -> 
+sau do sac dat ->
+khong nhan sac ->
 cong long -> Chưa thử được sạc pin
 quet lai -> Chưa thử được sạc pin
-pin phong -> 
-chon may ban -> 
+pin phong ->
+chon may ban ->
 ket luan: Đạt, có thể mua | Đã làm hết các mục kiểm được và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test. Lưu ý: chưa thử được sạc pin.
+---- vong 24
+70% dang nap, rut, cam lai khong nap -> ok=False bad=False | Đang cắm sạc, pin 70%. Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc
+  keo dai -> ok=False bad=False | Đang cắm sạc, pin 70%. Có điện vào nhưng pin chưa nạp. Có thể hãng giới hạn mức sạc: dùng pin xuống dưới 50% rồi cắm lại mới biết chắc
+  roi nap lai -> ok=True bad=False | Đang cắm sạc, pin 70%, đang nạp. Sạc hoạt động đúng
+pin gan chet 70% khong nap: Đang cắm sạc, pin 70%. Có điện vào nhưng pin chưa nạp

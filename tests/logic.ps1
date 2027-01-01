@@ -201,3 +201,7 @@ function lim($t,$s){ "$t -> " + ((($s.AllFindings() | ? { $_.Limit }) | % Title)
 $s=New-Object KiemDinh.Session; $s.IsLaptop=$true; $s.KindSure=$true; $s.NeedCharge=$true; lim 'chua cham' $s; $c=$s.C('ports'); $c.Status='Pass'; lim 'cham tot, chua sac' $s; $s.Charged=$true; lim 'sau do sac dat' $s; $s.Charged=$false; $c.Status='Fail'; lim 'khong nhan sac' $s; $c.Status='Warn'; lim 'cong long' $s
 $n=New-Object KiemDinh.Session; & $doCarry $s $n; lim 'quet lai' $n; $n.Swell=2; lim 'pin phong' $n; $n.Swell=0; $s.IsLaptop=$false; $s.IsDesktop=$true; lim 'chon may ban' $s
 foreach($q in $n.Checks){ $q.Status='Pass' }; "ket luan: " + $n.Judge().Title + " | " + $n.Judge().Text
+
+"---- vong 24"
+cw '70% dang nap, rut, cam lai khong nap' @(@(1,8,70),@(0,0,70),@(1,0,70)); cw '  keo dai' @(@(1,8,70),@(0,0,70),@(1,0,70),@(1,0,70),@(1,0,70)); cw '  roi nap lai' @(@(1,8,70),@(0,0,70),@(1,0,70),@(1,0,70),@(1,0,70),@(1,8,70))
+$k=New-Object KiemDinh.ChargeWatch; $k.Keep=$true; 'pin gan chet 70% khong nap: ' + $k.Feed(1,0,70)
