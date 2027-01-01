@@ -212,7 +212,7 @@ namespace KiemDinh
         void PageScan()
         {
             var v = S.Judge(); var p = Page(S.Title, ""); var bad = S.Carry.Concat(S.ScanFindings).ToList(); var sm = S.C("smart");
-            var bt = S.C("battery"); foreach (var c in new[] { sm, bt }) { if (c.Past != "") bad.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần quét trước", c.Past)); if (c.Head != "") bad.Add(new Finding(c.Status == Lv.None ? Lv.Info : c.Status, c.Name, c.Head, S.Say(c))); bad.AddRange(c.Extra); }
+            var bt = S.C("battery"); foreach (var c in new[] { sm, bt }) { if (c.Past != "") bad.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần quét trước", c.Past)); if (c.Head != "") bad.Add(new Finding(c.Status == Lv.None || c.Title != c.Head ? Lv.Info : c.Status, c.Name, c.Title, S.Say(c))); bad.AddRange(c.Extra); }
             int f = bad.Count(q => q.Level == Lv.Fail), w = bad.Count(q => q.Level == Lv.Warn); var l = new StackPanel();
             bool own = bad.Any(q => q.Own), gap; var less = new[] { "CPU", "RAM", "Card|card đồ họa", "Ổ|ổ cứng" }.Where(k => !S.Specs.Any(r => r.K.StartsWith(k.Split('|')[0]))).Select(k => k.Split('|').Last()).ToArray(); gap = sm.Status == Lv.None || bt.Status == Lv.None || less.Length > 0 || !S.OwnOk; l.Children.Add(T(f > 0 ? "Có " + f + " lỗi nặng, không nên mua" : own ? "Chưa được trả tiền: cần xác minh chủ máy" : w > 0 ? "Có " + w + " điểm cần chú ý" : gap ? "Chưa thấy lỗi, nhưng còn mục chưa đọc được" : "Quét nhanh chưa thấy lỗi", 19, f > 0 || own ? Red : w > 0 ? Amb : gap ? Blue : Grn, true, 0, 4));
             foreach (var q in bad.OrderByDescending(q => q.Level == Lv.Pass || q.Level == Lv.NA ? 0 : q.Level == Lv.Info ? 1 : (int)q.Level + 2)) l.Children.Add(FindingRow(q.Level, q.Title, q.Detail)); p.Children.Add(Box(l));
@@ -240,7 +240,7 @@ namespace KiemDinh
                 var k = new StackPanel(); k.Children.Add(T("Tự kiểm pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu.", 15, Mut, false, 3, 10)); Action<Lv, string> set = (lv, h) => { SetBattery(lv, h); Go(0); };
                 k.Children.Add(Wr(Bt("Pin ổn", () => set(Lv.Pass, "Pin ổn")), Bt("Tụt nhanh", () => set(Lv.Warn, "Pin yếu, tụt nhanh")), Bt("Laptop mất pin", () => set(Lv.Warn, "Laptop không có pin")))); if (!S.KindSure || S.Desk) ((WrapPanel)k.Children[2]).Children.Add(Wr(Bt("Máy bàn, không có pin", () => set(Lv.NA, "Máy bàn, không có pin")))); p.Children.Add(Box(k));
             }
-            if (bt.Done && bt.Choice == "" && S.HasBat && S.Swell != 2)      // pin thay hay khai như mới: dùng thử vẫn hơn số liệu
+            if (bt.Done && bt.Choice == "" && S.HasBat && S.IsLaptop && S.Swell != 2)      // pin thay hay khai như mới: dùng thử vẫn hơn số liệu
             {
                 const string bad5 = "Pin tụt nhanh khi dùng thử"; bool on = bt.Extra.Any(z => z.Title == bad5); var k = new StackPanel(); k.Children.Add(T("Dùng thử pin", 16, null, true)); k.Children.Add(T("Rút sạc 5 phút, mở video. Tụt quá 5% là pin yếu, dù số liệu ở trên vẫn đẹp.", 15, Mut, false, 3, 10));
                 k.Children.Add(Wr(Bt(on ? "Bỏ ghi nhận pin tụt nhanh" : "Pin tụt nhanh", () => { if (on) bt.Extra.RemoveAll(z => z.Title == bad5); else bt.Extra.Add(new Finding(Lv.Warn, "Pin", bad5, "Người dùng tự xem. Nên tính tiền thay pin khi trả giá.")); SaveQuiet(); Go(0); }))); p.Children.Add(Box(k));

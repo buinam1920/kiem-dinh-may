@@ -107,6 +107,7 @@ namespace KiemDinh
             if (ev.WheaFatal > 0) { o.Status = Lv.Fail; o.Detail = "Windows ghi " + ev.WheaFatal + " lỗi phần cứng nặng (WHEA) trong lúc chạy. " + o.Detail; }
             else if (ev.WheaFixed > 0) o.Extra.Add(new Finding(Lv.Warn, c.Name, "Windows ghi lỗi phần cứng tự sửa khi đang chạy: " + c.Name, ev.WheaFixed + " lỗi WHEA."));
             if (ev.Gpu > 0 && o.Status != Lv.Fail) { o.Status = Lv.Fail; o.Detail = "Driver card bị treo trong lúc chạy, card không ổn định. " + o.Detail; }
+            if (o.Status == Lv.Fail) c.Hint = "";
             c.Status = o.Status; c.Detail = o.Detail; c.Extra = o.Extra; c.AddAged(aged);
         }
     }

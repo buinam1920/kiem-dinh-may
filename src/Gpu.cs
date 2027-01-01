@@ -15,6 +15,7 @@ namespace KiemDinh
     {
         public int Index; public string Name; public ulong Dedicated; public uint Vendor, Device; public uint LuidLo; public int LuidHi;
         public int Uma = -1;     // 1: dùng chung RAM (card tích hợp), 0: card rời, -1: không hỏi được
+        public string Slot = "";   // vị trí trên bus PCI; màn hình ảo không có
         public string Dev { get { return "VEN_" + Vendor.ToString("X4") + "&DEV_" + Device.ToString("X4"); } }
         public bool IsDiscrete { get { return Uma == 0 || Uma < 0 && Dedicated >= (900UL << 20); } }
     }
@@ -40,6 +41,19 @@ namespace KiemDinh
         [DllImport("gdi32.dll")] static extern int D3DKMTOpenAdapterFromLuid(ref OpenLuid o);
         [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref Query q);
         [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint h);
+
+        public static string Slot(GpuAdapter a)
+        {
+            var o = new OpenLuid { Lo = a.LuidLo, Hi = a.LuidHi }; IntPtr p = Marshal.AllocHGlobal(12);
+            try
+            {
+                if (D3DKMTOpenAdapterFromLuid(ref o) != 0) return "";
+                var q = new Query { H = o.H, Type = 6, Data = p, Size = 12 }; bool ok = D3DKMTQueryAdapterInfo(ref q) == 0; D3DKMTCloseAdapter(ref o.H);      // 6: KMTQAITYPE_ADAPTERADDRESS
+                return !ok || Marshal.ReadInt32(p) == -1 ? "" : Marshal.ReadInt32(p) + "." + Marshal.ReadInt32(p, 4) + "." + Marshal.ReadInt32(p, 8);
+            }
+            catch { return ""; }
+            finally { Marshal.FreeHGlobal(p); }
+        }
 
         uint h; Process smi; volatile bool end; readonly Thread th; readonly bool isNv;
         public double Temp = -1, Watt = -1, MaxTemp = -1, MaxWatt = -1;
@@ -145,11 +159,16 @@ namespace KiemDinh
                 }
             }
             finally { Marshal.Release(f); }
-            // Màn hình ảo (Parsec, phần mềm điều khiển từ xa) làm một card hiện ra hai lần: chỉ giữ đúng số card Windows biết
-            var real = Scanner.Q("SELECT Name FROM Win32_VideoController").Select(o => Scanner.S(o, "Name")).ToList();
-            foreach (var g in l) g.Uma = AskUma(g);
+            // Màn hình ảo (Parsec, phần mềm điều khiển từ xa) làm một card hiện ra hai lần: mỗi khe PCI tính một card. Không hỏi được khe thì theo số card Windows biết
+            foreach (var g in l) { g.Uma = AskUma(g); g.Slot = GpuSensor.Slot(g); }
+            List<string> real = null; Func<IGrouping<string, GpuAdapter>, IEnumerable<GpuAdapter>> pick = g =>
+            {
+                var hw = g.Where(z => z.Slot != "").GroupBy(z => z.Slot).Select(z => z.First()).ToList(); if (hw.Count > 0) return hw;
+                if (real == null) real = Scanner.Q("SELECT Name FROM Win32_VideoController").Select(o => Scanner.S(o, "Name")).ToList();
+                return g.Take(Math.Max(1, real.Count(n => n == g.Key)));
+            };
             // card rời mạnh nhất đứng đầu: laptop Ryzen hay cấp 1-4 GB cho card tích hợp nên không thể dựa vào dung lượng
-            return l.GroupBy(g => g.Name).SelectMany(g => g.Take(Math.Max(1, real.Count(n => n == g.Key)))).OrderByDescending(g => g.IsDiscrete).ThenByDescending(g => g.Dedicated).ToList();
+            return l.GroupBy(g => g.Name).SelectMany(pick).OrderByDescending(g => g.IsDiscrete).ThenByDescending(g => g.Dedicated).ToList();
         }
         static readonly Dictionary<long, int> uma = new Dictionary<long, int>();
         static int AskUma(GpuAdapter g)

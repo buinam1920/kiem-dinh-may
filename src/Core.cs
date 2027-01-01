@@ -32,7 +32,9 @@ namespace KiemDinh
         public List<Finding> Extra = new List<Finding>();   // cảnh báo kèm theo (nhiệt, tụt xung...)
         public Check(string k, string n, bool manual) { Key = k; Name = n; Manual = manual; }
         // mức hiển thị: đã từng lỗi thì không bao giờ hiện xanh
-        public Lv Shown { get { return Past != "" || Extra.Any(f => f.Level == Lv.Fail) ? Lv.Fail : Status; } }
+        public Lv Shown { get { return Past != "" || Extra.Any(f => f.Level == Lv.Fail) ? Lv.Fail : Status == Lv.Pass && Extra.Any(f => f.Level == Lv.Warn) ? Lv.Warn : Status; } }
+        // pin: số liệu Windows đẹp nhưng có cảnh báo khác thì không được khẳng định "Pin tốt"
+        public string Title { get { return Shown == Lv.Warn ? Head.Replace("Pin tốt, còn", "Windows báo pin còn") : Head; } }
         public bool Done { get { return Status != Lv.None; } }
         // cảnh báo đã đo được ở lần chạy trước: chạy lại không được làm nó biến mất
         public List<Finding> Aged()
@@ -136,7 +138,7 @@ namespace KiemDinh
                 {
                     string d = c.Key == "body" && puff ? stop : Say(c);
                     if (c.Note.Trim() != "") d = (d == "" ? "" : d + " ") + "Ghi chú: " + c.Note.Trim();
-                    string t = c.Head != "" ? c.Head : c.Name + (c.Status == Lv.Pass ? ": tốt" : c.Status == Lv.Warn ? ": có vấn đề nhẹ" : ": LỖI");
+                    string t = c.Head != "" ? c.Title : c.Name + (c.Status == Lv.Pass ? ": tốt" : c.Status == Lv.Warn ? ": có vấn đề nhẹ" : ": LỖI");
                     l.Add(new Finding(c.Status, c.Name, t, d));
                 }
                 if (c.Past != "" && c.Status != Lv.Fail) l.Add(new Finding(Lv.Fail, c.Name, c.Name + ": đã lỗi ở lần chạy trước", c.Past + " Lỗi lúc có lúc không vẫn là lỗi phần cứng."));
@@ -154,6 +156,7 @@ namespace KiemDinh
             v.Warns = f.Count(x => x.Level == Lv.Warn);
             v.Missing = Missing();
             bool started = Checks.Any(c => c.Done && c.Key != "smart" && c.Key != "battery");
+            bool blind = C("smart").Choice == "Không xem được"; string all = blind || f.Any(x => x.Limit) ? "Đã làm hết các mục kiểm được" : "Đã kiểm tra đủ";
             if (v.Fails > 0)
             {
                 v.Level = Lv.Fail; v.Title = "Không nên mua";
@@ -173,12 +176,12 @@ namespace KiemDinh
             else if (v.Warns > 0)
             {
                 v.Level = Lv.Warn; v.Title = "Mua được nếu giảm giá";
-                v.Text = "Đã kiểm tra đủ, không có lỗi nặng, nhưng có " + v.Warns + " điểm nên dùng để trả giá.";
+                v.Text = all + (blind ? ", chưa thấy lỗi nặng nhưng CHƯA biết sức khỏe ổ cứng. Hãy tính sẵn tiền thay ổ. Có " : ", không có lỗi nặng, nhưng có ") + v.Warns + " điểm nên dùng để trả giá.";
             }
             else
             {
                 v.Level = Lv.Pass; v.Title = "Đạt, có thể mua";
-                v.Text = "Đã kiểm tra đủ và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test.";
+                v.Text = all + " và không phát hiện lỗi. Nhớ hỏi thời gian bảo hành hoặc bao test.";
             }
             if (Swell == 2) v.Text = "Pin phồng, có nguy cơ cháy nổ: ngừng sạc, tắt máy, không kiểm tra tiếp. " + v.Text;
             if (v.Level == Lv.Pass || v.Level == Lv.Warn) foreach (var q in f.Where(z => z.Limit).Select(z => z.Title).Distinct()) v.Text += " Lưu ý: " + q.Substring(0, 1).ToLower() + q.Substring(1) + ".";

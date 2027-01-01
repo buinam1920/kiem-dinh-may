@@ -84,8 +84,8 @@ namespace KiemDinh
 
         static void Ram(Session s)
         {
-            var d = Q("SELECT * FROM Win32_PhysicalMemory").Where(a => N(a, "Capacity") >= 256 << 20 && (int)N(a, "SMBIOSMemoryType") != 11).ToList();      // vài máy văn phòng khai cả chip BIOS như một thanh RAM
-            int slots = (int)Q("SELECT MemoryDevices FROM Win32_PhysicalMemoryArray").Sum(a => N(a, "MemoryDevices"));
+            var d = Q("SELECT * FROM Win32_PhysicalMemory").Where(a => N(a, "Capacity") >= 256 << 20 && !new[] { 9, 11 }.Contains((int)N(a, "SMBIOSMemoryType"))).ToList();      // vài máy văn phòng khai cả chip BIOS như một thanh RAM
+            int slots = (int)Q("SELECT MemoryDevices FROM Win32_PhysicalMemoryArray WHERE Use = 3").Sum(a => N(a, "MemoryDevices"));
             slots = Math.Max(slots, d.Count);
             double total = d.Sum(a => N(a, "Capacity"));
             var types = new Dictionary<int, string> { { 24, "DDR3" }, { 26, "DDR4" }, { 30, "LPDDR4" }, { 34, "DDR5" }, { 35, "LPDDR5" } };
@@ -381,7 +381,7 @@ namespace KiemDinh
         }
         // card rời Intel Arc A/B, phân biệt bằng mã thiết bị vì tên "Arc" cũng dùng cho card tích hợp
         static bool Arc(string id) { return Regex.IsMatch(id, @"VEN_8086&DEV_(56[9ABC]|E2[012])", RegexOptions.IgnoreCase); }
-        static bool Discrete(string n) { return Regex.IsMatch(n, @"\b(RX(?! Vega (\d|1[01])\b)|R[579]|HD|Pro W?X?\d+\w*|XT)\b", RegexOptions.IgnoreCase); }
+        static bool Discrete(string n) { return Regex.IsMatch(n, @"\b(RX(?! Vega (\d|1[01])\b)|R[579]|HD|Pro W?X?\d+\w*|XT|RX\d{3,4}\w*|FirePro|Radeon(\(TM\))? (5[2-5]\d|6[1-3]\d)X?)\b", RegexOptions.IgnoreCase); }
         static void Hide(Session s, string n, string why)
         { if (s.HiddenGpu == "") s.HiddenGpu = n; s.ScanFindings.Add(new Finding(Lv.Warn, "Card đồ họa", "Chưa thể test card: " + n, why + " Yêu cầu người bán bật lên rồi bấm Quét lại.")); }
 
