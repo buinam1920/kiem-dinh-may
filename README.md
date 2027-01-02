@@ -3,6 +3,19 @@
 Một file `KiemDinhMay.exe` chép vào USB, mở trên laptop hoặc PC cũ để kiểm tra trước khi mua.
 Không cài đặt, không cần mạng, chỉ đọc ổ cứng của máy được kiểm. Báo cáo lưu vào `bao-cao` cạnh app.
 
+![Trang đầu của Kiểm Định Máy](docs/anh/trang-dau.png)
+
+## Giao diện
+| Cấu hình thật của máy | Chạy tải |
+|---|---|
+| ![Trang cấu hình](docs/anh/cau-hinh.png) | ![Trang chạy tải đang kiểm RAM](docs/anh/chay-tai.png) |
+| **Thử bàn phím** | **Thử touchpad** |
+| ![Trang thử bàn phím](docs/anh/ban-phim.png) | ![Trang thử touchpad](docs/anh/touchpad.png) |
+
+Trang cuối cho biết nên mua, trả giá hay bỏ, và còn mục nào chưa kiểm:
+
+![Trang kết luận](docs/anh/ket-luan.png)
+
 ## Dùng
 1. Chép `dist/KiemDinhMay.exe` vào USB, cắm vào máy định mua, bấm đúp.
 2. Bấm **Mở lại bằng quyền Admin** nếu người bán đồng ý (cần cho phần ổ cứng).
